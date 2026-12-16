@@ -282,7 +282,7 @@ function savePageMarks(src){
 }
 function applyMarks(src){
  const marks=(state.marks||{})[src]||{};
- document.querySelectorAll(".pagebody").forEach((el,i)=>{if(marks[i])el.innerHTML=marks[i];});
+ document.querySelectorAll(".pagebody").forEach((el,i)=>{if(marks[i]){el.innerHTML=marks[i];el.style.whiteSpace="pre-line";el.innerHTML=el.innerHTML.replace(/^[ \\t]*TEMA?\\s*\\d+\\s*AUXAGE\\b.*\\b2025[ \\t]*$/gim,"").replace(//g,"•");}});
 }
 let highlightEnabled=false,highlightColor="gold";
 function selectedPageBody(sel){
