@@ -61,11 +61,34 @@ mark{background:#fff0bd;color:#5e4300;border-radius:2px}
 .hidden{display:none!important}
 @media(max-width:1100px){.layout{grid-template-columns:240px minmax(0,1fr)}.rightpanel{grid-column:2;position:relative;top:auto;max-height:none;min-height:0}}@media(max-width:760px){.layout{grid-template-columns:1fr}.sidebar,.rightpanel{position:relative;top:auto;max-height:360px}.rightpanel{grid-column:auto}.main{min-height:50vh}.top{padding:22px 18px}}
 @media print{body{background:#fff}.top,.sidebar,.toolbar,.notes-wrap,.footer{display:none!important}.layout{display:block;margin:0;padding:0}.main{border:0;box-shadow:none}.content{max-width:none;padding:0}.page{break-inside:avoid}.pagebody{font-size:9pt}.page{border:0;border-bottom:1px solid #ddd}}
+
+/* Coppoo study workspace */
+:root{--accent:#a85d43;--accent2:#f6e8df}
+.workspace-nav{display:flex;gap:8px;flex-wrap:wrap;margin-top:20px}
+.workspace-nav button{border:1px solid #ffffff36;background:#ffffff12;color:#fff;padding:9px 14px;border-radius:999px;font:700 12px ui-sans-serif,system-ui}
+.workspace-nav button.active,.workspace-nav button:hover{background:#fff;color:#8f4c38}
+.home-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:18px 0}
+.home-card{background:#fff;border:1px solid var(--line);border-radius:13px;padding:16px}
+.home-card .big{font:700 27px Georgia,serif;color:var(--accent)}
+.home-card small{color:var(--muted)}
+.home-section{margin:22px 0}
+.home-topic{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:11px 13px;border:1px solid var(--line);border-radius:10px;margin:7px 0;background:#fff}
+.home-topic button{flex-shrink:0}
+.flashcard{border:1px solid var(--line);background:#fff;border-radius:16px;padding:22px;margin:12px 0;min-height:180px;display:flex;flex-direction:column;justify-content:space-between}
+.flashcard-face{font:20px/1.5 Georgia,serif;white-space:pre-wrap}
+.flashcard-meta{font:11px ui-sans-serif,system-ui;color:var(--muted);margin-bottom:10px}
+.flashcard-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}
+.small-muted{font-size:12px;color:var(--muted)}
+#mobileMenuBtn{display:none}
+@media(max-width:900px){.layout{grid-template-columns:1fr}.sidebar,.rightpanel{position:relative;top:auto;max-height:none;overflow:visible}.rightpanel{grid-column:auto}.home-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.home-grid{grid-template-columns:1fr}.workspace-nav{gap:6px}.workspace-nav button{padding:8px 11px}.top{padding:20px 15px}.layout{padding:0 10px;margin:12px auto}.sidebar{max-height:none}.pagebody{font-size:12px;padding:14px}.toolbar{padding:10px}.tabbar{overflow-x:auto;white-space:nowrap}.home-topic{align-items:flex-start}}
+
 </style>
 </head>
 <body>
 <header class="top">
  <div class="topline"><div><div class="eyebrow">Preparación de oposiciones · Administración General del Estado</div><h1>Auxiliar Administrativo · C2</h1><p class="subtitle">Una mesa de estudio digital para preparar la AGE C2: lee, subraya, conecta ideas y comprueba lo que sabes.</p></div><div class="eyebrow">Edición de estudio</div></div>
+ <nav class="workspace-nav" aria-label="Secciones de estudio"><button data-workspace="inicio" class="active">⌂ Inicio</button><button data-workspace="lectura">▤ Temario</button><button data-workspace="esquemas">◇ Esquemas</button><button data-workspace="tests">✓ Tests</button><button data-workspace="tarjetas">▣ Tarjetas</button></nav>
  <div class="stats">
   <div class="stat"><b id="statTopics">27</b><span>documentos</span></div>
   <div class="stat"><b id="statPages">—</b><span>páginas extraídas</span></div>
@@ -102,7 +125,7 @@ mark{background:#fff0bd;color:#5e4300;border-radius:2px}
   <div id="noteTopic" style="font:700 13px ui-sans-serif,system-ui;margin-bottom:10px">Selecciona un tema</div>
   <textarea id="sideNotes" placeholder="Tus apuntes, dudas, reglas mnemotécnicas, plazos y artículos clave…"></textarea>
   <div class="note-status" id="noteStatus">Tus anotaciones se guardan automáticamente.</div>
-  <div style="border-top:1px solid var(--line);margin-top:16px;padding-top:13px">
+  <div style="border-top:1px solid var(--line);margin-top:16px;padding-top:13px"><button class="btn" id="makeCardBtn" style="width:100%;margin-bottom:14px">＋ Crear tarjeta con selección</button><div class="small-muted" style="margin:-6px 0 12px">La respuesta conservará literalmente el fragmento seleccionado del temario.</div>
    <div class="panel-title">Herramientas de lectura</div>
    <p style="font:12px/1.5 ui-sans-serif,system-ui;color:#777">Selecciona un fragmento del temario y pulsa uno de los colores para guardarlo subrayado.</p>
    <div class="toolgroup"><button class="btn" id="highlightGold">🟨 Subrayar</button><button class="btn" id="highlightBlue">🟦 Idea clave</button><button class="btn" id="clearMarks">Quitar subrayados</button></div>
@@ -177,7 +200,7 @@ function doSearch(q){
  }));
  $("#viewLabel").textContent=`Resultados de búsqueda: ${hits.length}`;
  host.innerHTML=`<div class="search-results"><div class="kicker">Búsqueda en los 27 documentos</div><h2>“${escapeHTML(q)}”</h2><p style="font-size:12px;color:#667085">${hits.length?`Se muestran hasta ${hits.length} coincidencias.`:"No se han encontrado coincidencias."}</p>${hits.slice(0,100).map((h,j)=>`<div class="result" data-src="${escapeHTML(h.t.source)}"><b>${escapeHTML(topicLabel(h.t))}</b><small>${escapeHTML(h.t.category)} · Página ${h.i+1}</small><p>${escapeHTML(h.snippet)}</p></div>`).join("")}</div>`;
- host.querySelectorAll(".result").forEach(el=>el.onclick=()=>openTopic(el.dataset.src));
+ host.querySelectorAll(".result").forEach((el,j)=>el.onclick=()=>{const hit=hits.slice(0,100)[j];openTopic(el.dataset.src);requestAnimationFrame(()=>document.querySelectorAll(".page")[hit.i]?.scrollIntoView({behavior:"smooth",block:"start"}));});
 }
 $("#search").addEventListener("input",e=>doSearch(e.target.value));
 document.querySelectorAll("[data-filter]").forEach(b=>b.onclick=()=>{state.filter=b.dataset.filter;document.querySelectorAll("[data-filter]").forEach(x=>x.classList.toggle("active",x===b));renderList();});
@@ -252,7 +275,7 @@ function renderSchemes(){
  $("#viewLabel").textContent="Esquemas de repaso";
  $("#viewer").innerHTML=`<div class="content"><div class="kicker">Mapas visuales</div><h2>Esquemas para conectar conceptos</h2><p style="color:#777;font-size:13px">Se muestran esquemas únicamente en apartados donde el temario facilita una secuencia o estructura clara. Son guías de repaso: el desarrollo íntegro permanece en Lectura.</p>${entries.map(([num,s])=>`<section class="scheme" style="padding:18px"><div class="kicker">Tema ${num}</div><h2 style="font-size:21px;margin:5px 0">${s.title}</h2><p style="font-size:12px;color:#777;margin-bottom:15px">${s.sub}</p>${s.steps.map((st,i)=>`<div class="scheme"><div class="scheme-step"><span class="scheme-num">${st[0]}</span><div><h3>${st[1]}</h3><p>${st[2]}</p></div></div></div>${i<s.steps.length-1?'<div class="scheme-arrow">↓</div>':''}`).join("")}<button class="btn" onclick="openTopicByNum(${num})">Abrir tema completo →</button></section>`).join("")}<div class="intro">Los esquemas se irán ampliando cuando una estructura, clasificación o procedimiento del material se preste a una representación visual útil. No sustituyen al texto ni incorporan reglas ajenas al temario.</div></div>`;
 }
-function openTopicByNum(num){const t=TOPICS.find(x=>String(x.number)===String(num)&&x.category==="Organización Pública");if(t){setTab("lectura");openTopic(t.source);}}
+function openTopicByNum(num){const t=TOPICS.find(x=>String(x.number)===String(num));if(t){setTab("lectura");openTopic(t.source);}}
 function renderTests(){
  $("#viewLabel").textContent="Entrenamiento tipo test";
  const topicsUsed=[...new Set(TESTS.map(x=>x.topic))];
@@ -267,7 +290,90 @@ function renderTestQuestions(){
  if(!testSubmitted)$("#correctTest").onclick=()=>{testSubmitted=true;renderTestQuestions();const score=TESTS.filter((q,i)=>testAnswers[i]===q.c).length;area.insertAdjacentHTML("afterbegin",`<div class="intro"><b>Resultado: ${score} / ${TESTS.length}</b> · ${Math.round(score/TESTS.length*100)}% de aciertos. Revisa las explicaciones de cada pregunta.</div>`);};
 }
 
+
+let workspace="inicio";
+function goWorkspace(name){
+ workspace=name;
+ document.querySelectorAll("[data-workspace]").forEach(b=>b.classList.toggle("active",b.dataset.workspace===name));
+ if(name==="inicio")renderHome();
+ else if(name==="tarjetas")renderFlashcards();
+ else setTab(name);
+}
+document.querySelectorAll("[data-workspace]").forEach(b=>b.addEventListener("click",()=>goWorkspace(b.dataset.workspace)));
+function renderHome(){
+ activeTab="inicio";$("#viewLabel").textContent="Tu espacio de estudio";
+ const done=TOPICS.filter(t=>state.done.includes(t.source)).length;
+ const cards=(state.flashcards||[]).length;
+ const pct=Math.round(done/TOPICS.length*100);
+ const recent=TOPICS.filter(t=>state.current===t.source);
+ const suggested=TOPICS.filter(t=>!state.done.includes(t.source)).slice(0,5);
+ $("#viewer").innerHTML=`<div class="content">
+ <div class="kicker">Coppoo · Preparación AGE C2</div><h2>Tu espacio de estudio</h2>
+ <p class="small-muted">Organiza tu preparación, continúa por donde lo dejaste y comprueba tu progreso. El contenido del temario se mantiene exclusivamente a partir de los documentos incorporados.</p>
+ <div class="home-grid">
+  <div class="home-card"><div class="big">${done}/${TOPICS.length}</div><b>Temas estudiados</b><br><small>${pct}% del temario marcado</small></div>
+  <div class="home-card"><div class="big">${cards}</div><b>Tarjetas creadas</b><br><small>Respuestas extraídas de tus selecciones</small></div>
+  <div class="home-card"><div class="big">${TOPICS.reduce((n,t)=>n+t.page_count,0)}</div><b>Páginas disponibles</b><br><small>Documentos originales incorporados</small></div>
+ </div>
+ <div class="home-section"><div class="kicker">Continuar</div><h2 style="font-size:22px">Retoma tu estudio</h2>
+ ${recent.length?`<div class="home-topic"><div><b>${escapeHTML(topicLabel(recent[0]))}</b><div class="small-muted">Último tema abierto</div></div><button class="btn primary" id="continueTopic">Continuar →</button></div>`:'<p class="small-muted">Todavía no has abierto ningún tema.</p>'}
+ </div>
+ <div class="home-section"><div class="kicker">Índice de estudio</div><h2 style="font-size:22px">Temas pendientes</h2>
+ ${suggested.map(t=>`<div class="home-topic"><div><b>${escapeHTML(topicLabel(t))}</b><div class="small-muted">${escapeHTML(t.category)} · ${t.page_count} páginas</div></div><button class="btn" data-open-topic="${escapeHTML(t.source)}">Estudiar</button></div>`).join("")}
+ ${suggested.length===0?'<p class="small-muted">Has marcado todos los temas como estudiados.</p>':''}
+ </div>
+ <div class="home-section"><div class="kicker">Tus datos</div><h2 style="font-size:22px">Copia de seguridad</h2><p class="small-muted">Exporta tus notas, progreso, subrayados y tarjetas para conservarlos o trasladarlos a otro navegador. Los datos no salen de este dispositivo salvo que descargues y compartas el archivo.</p>
+ <div class="toolgroup"><button class="btn primary" id="exportData">Exportar mis datos</button><button class="btn" id="importData">Importar copia</button><input id="importFile" type="file" accept="application/json" hidden></div></div>
+ </div>`;
+ $("#continueTopic")?.addEventListener("click",()=>{goWorkspace("lectura");openTopic(state.current);});
+ document.querySelectorAll("[data-open-topic]").forEach(b=>b.onclick=()=>{goWorkspace("lectura");openTopic(b.dataset.openTopic);});
+ $("#exportData").onclick=exportStudyData;
+ $("#importData").onclick=()=>$("#importFile").click();
+ $("#importFile").onchange=importStudyData;
+}
+function exportStudyData(){
+ const payload={app:"Coppoo AGE C2",version:2,exportedAt:new Date().toISOString(),state};
+ const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"});
+ const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="coppoo-copia-estudio.json";a.click();URL.revokeObjectURL(url);
+}
+function importStudyData(e){
+ const file=e.target.files?.[0];if(!file)return;
+ const reader=new FileReader();reader.onload=()=>{try{const data=JSON.parse(reader.result);if(!data.state||!Array.isArray(data.state.done)||typeof data.state.notes!=="object")throw Error("Formato no válido");if(!confirm("La importación sustituirá los datos de estudio guardados en este navegador. ¿Continuar?"))return;state={...state,...data.state};save();renderList();renderHome();alert("Copia importada correctamente.");}catch(err){alert("No se ha podido importar: archivo no válido.");}};reader.readAsText(file);
+}
+function createFlashcardFromSelection(){
+ const excerpt=(state.pendingExcerpt||"").trim();
+ if(!excerpt){alert("Selecciona primero un fragmento del temario en la pestaña Lectura.");return;}
+ const question=prompt("Escribe tu pregunta para esta tarjeta. La respuesta será exactamente el fragmento seleccionado:");
+ if(!question||!question.trim())return;
+ const t=TOPICS.find(x=>x.source===state.current);
+ state.flashcards=state.flashcards||[];
+ state.flashcards.push({id:"fc_"+Date.now(),topic:state.current,topicTitle:t?.title||"",front:question.trim(),back:excerpt,createdAt:Date.now(),dueAt:Date.now(),interval:0,repetitions:0});
+ state.pendingExcerpt="";save();goWorkspace("tarjetas");
+}
+$("#makeCardBtn").onclick=createFlashcardFromSelection;
+$("#viewer").addEventListener("mouseup",()=>{const sel=window.getSelection();const text=sel&&!sel.isCollapsed?sel.toString():"";if(text.trim()&&document.querySelector(".pagebody")?.contains(sel.anchorNode)) {state.pendingExcerpt=text;save();}});
+function renderFlashcards(){
+ activeTab="tarjetas";$("#viewLabel").textContent="Tarjetas de memoria";
+ const cards=state.flashcards||[],due=cards.filter(c=>(c.dueAt||0)<=Date.now());
+ let current=due[0]||cards[0],showBack=false;
+ $("#viewer").innerHTML=`<div class="content"><div class="kicker">Recuperación activa</div><h2>Tarjetas de estudio</h2>
+ <p class="small-muted">Crea tarjetas con tus propias preguntas y fragmentos literales seleccionados del temario. No se generan preguntas ni respuestas automáticamente.</p>
+ <div class="meta"><span>${due.length} pendientes de repaso</span><span>${cards.length} tarjetas en total</span></div>
+ <div class="toolgroup"><button class="btn" id="cardCreate">＋ Crear desde selección</button><button class="btn" id="cardAll">Ver todas</button></div>
+ <div id="flashcardArea"></div></div>`;
+ $("#cardCreate").onclick=createFlashcardFromSelection;
+ const renderOne=()=>{
+ const area=$("#flashcardArea");
+ if(!current){area.innerHTML='<div class="empty">No hay tarjetas para mostrar. Selecciona un fragmento del temario y crea tu primera tarjeta.</div>';return;}
+ area.innerHTML=`<div class="flashcard"><div><div class="flashcard-meta">${escapeHTML(current.topicTitle||"Tarjeta personal")} · ${showBack?"Respuesta":"Pregunta"}</div><div class="flashcard-face">${escapeHTML(showBack?current.back:current.front)}</div></div><div class="flashcard-actions"><button class="btn primary" id="flipCard">${showBack?"Volver a la pregunta":"Mostrar respuesta"}</button>${showBack?'<button class="btn" data-rating="1">Difícil · 1 día</button><button class="btn" data-rating="3">Bien · 3 días</button><button class="btn" data-rating="7">Fácil · 7 días</button>':''}</div></div><p class="small-muted">La respuesta se conserva literalmente tal como la seleccionaste del documento.</p>`;
+ $("#flipCard").onclick=()=>{showBack=!showBack;renderOne();};
+ area.querySelectorAll("[data-rating]").forEach(b=>b.onclick=()=>{const days=Number(b.dataset.rating);current.interval=days;current.dueAt=Date.now()+days*86400000;current.repetitions=(current.repetitions||0)+1;save();const next=due.find(c=>c.id!==current.id&&(c.dueAt||0)<=Date.now());current=next||null;showBack=false;renderOne();});
+ };
+ renderOne();
+ $("#cardAll").onclick=()=>{const area=$("#flashcardArea");area.innerHTML=cards.length?cards.map(c=>`<div class="home-topic"><div><b>${escapeHTML(c.front)}</b><div class="small-muted">${escapeHTML(c.topicTitle||"Tarjeta personal")} · ${new Date(c.dueAt||c.createdAt).toLocaleDateString("es-ES")}</div></div><button class="btn" data-delete-card="${c.id}">Eliminar</button></div>`).join(""):'<p class="small-muted">Todavía no has creado tarjetas.</p>';area.querySelectorAll("[data-delete-card]").forEach(b=>b.onclick=()=>{if(confirm("¿Eliminar esta tarjeta?")){state.flashcards=state.flashcards.filter(c=>c.id!==b.dataset.deleteCard);save();renderFlashcards();}});};
+}
+
 renderList();
-if(state.current&&TOPICS.some(t=>t.source===state.current))openTopic(state.current);else syncNotes();
+if(state.current&&TOPICS.some(t=>t.source===state.current)){goWorkspace("lectura");openTopic(state.current);}else{syncNotes();goWorkspace("inicio");}
 </script>
 </body></html>
