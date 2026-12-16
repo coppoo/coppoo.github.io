@@ -49,7 +49,7 @@ h2{font-size:clamp(24px,3vw,34px);line-height:1.15;letter-spacing:-.025em;margin
 .intro{background:#f7f9fd;border:1px solid #e8edf7;border-radius:12px;padding:13px 15px;color:#56647b;font-size:13px;margin-bottom:22px}
 .page{border:1px solid var(--line);border-radius:11px;margin:13px 0;background:#fff;overflow:hidden}
 .pagehead{display:flex;justify-content:space-between;align-items:center;padding:8px 13px;background:#f7f8fb;border-bottom:1px solid var(--line);color:#8993a5;font-size:10px;text-transform:uppercase;letter-spacing:.08em;font-weight:800}
-.pagebody{padding:18px 20px;white-space:pre-wrap;overflow-wrap:anywhere;font-family:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace;font-size:12.5px;line-height:1.7;color:#343a40}.pagebody mark{background:#ffe39a;color:#533d14;padding:0 1px;border-radius:2px}.pagebody mark[data-color="blue"]{background:#dce9ff;color:#203e6e}.pagebody mark[data-color="pink"]{background:#f8dfe8;color:#74374d}
+.pagebody{padding:22px 26px;white-space:pre-line;overflow-wrap:anywhere;font-family:Georgia,"Palatino Linotype","Book Antiqua",serif;font-size:15.5px;line-height:1.85;color:#343a40;letter-spacing:.005em}.pagebody mark{background:#ffe39a;color:#533d14;padding:0 2px;border-radius:3px;box-decoration-break:clone;-webkit-box-decoration-break:clone}.pagebody mark[data-color="blue"]{background:#dce9ff;color:#203e6e}.pagebody mark[data-color="pink"]{background:#f8dfe8;color:#74374d}.pagebody mark[data-color="green"]{background:#dff1df;color:#285b35}.pagebody mark[data-color="purple"]{background:#ece2fa;color:#573a7c}.pagebody mark[data-color="orange"]{background:#ffe5cf;color:#81451d}
 .notes-wrap{margin-top:25px;border-top:1px solid var(--line);padding-top:20px}
 .notes-wrap label{font-size:13px;font-weight:800;display:block;margin-bottom:8px}
 .notes{width:100%;min-height:110px;border:1px solid var(--line);border-radius:10px;padding:12px;resize:vertical;outline:none}
@@ -125,10 +125,20 @@ mark{background:#fff0bd;color:#5e4300;border-radius:2px}
   <div id="noteTopic" style="font:700 13px ui-sans-serif,system-ui;margin-bottom:10px">Selecciona un tema</div>
   <textarea id="sideNotes" placeholder="Tus apuntes, dudas, reglas mnemotécnicas, plazos y artículos clave…"></textarea>
   <div class="note-status" id="noteStatus">Tus anotaciones se guardan automáticamente.</div>
-  <div style="border-top:1px solid var(--line);margin-top:16px;padding-top:13px"><button class="btn" id="makeCardBtn" style="width:100%;margin-bottom:14px">＋ Crear tarjeta con selección</button><div class="small-muted" style="margin:-6px 0 12px">La respuesta conservará literalmente el fragmento seleccionado del temario.</div>
+  <div style="border-top:1px solid var(--line);margin-top:16px;padding-top:15px">
    <div class="panel-title">Herramientas de lectura</div>
-   <p style="font:12px/1.5 ui-sans-serif,system-ui;color:#777">Selecciona un fragmento del temario y pulsa uno de los colores para guardarlo subrayado.</p>
-   <div class="toolgroup"><button class="btn" id="highlightGold">🟨 Subrayar</button><button class="btn" id="highlightBlue">🟦 Idea clave</button><button class="btn" id="clearMarks">Quitar subrayados</button></div>
+   <p class="small-muted" style="line-height:1.5">Elige un color y marca un texto, o activa el modo automático para subrayar directamente al seleccionar.</p>
+   <div class="toolgroup" style="gap:7px;margin:10px 0">
+    <button class="btn" id="highlightGold" data-color="gold" title="Amarillo">🟨</button><button class="btn" id="highlightBlue" data-color="blue" title="Azul">🟦</button><button class="btn" id="highlightPink" data-color="pink" title="Rosa">🩷</button><button class="btn" id="highlightGreen" data-color="green" title="Verde">🟩</button><button class="btn" id="highlightPurple" data-color="purple" title="Morado">🟪</button><button class="btn" id="highlightOrange" data-color="orange" title="Naranja">🟧</button>
+   </div>
+   <button class="btn" id="toggleHighlight" aria-pressed="false" style="width:100%">○ Subrayado automático: desactivado</button>
+   <button class="btn" id="clearMarks" style="width:100%;margin-top:8px">Quitar todos los subrayados del tema</button>
+   <div class="small-muted" id="highlightStatus" style="margin-top:8px">Selecciona texto y pulsa un color para marcarlo.</div>
+   <div style="border-top:1px solid var(--line);margin-top:16px;padding-top:15px">
+    <div class="panel-title">Tarjetas de memoria</div>
+    <p class="small-muted" style="line-height:1.5">Guarda una pregunta para practicar recordar un dato. La respuesta será el fragmento exacto que selecciones en el temario.</p>
+    <button class="btn primary" id="makeCardBtn" style="width:100%">＋ Crear tarjeta con selección</button>
+   </div>
   </div>
  </aside>
 </div>
@@ -260,16 +270,40 @@ function applyMarks(src){
  const marks=(state.marks||{})[src]||{};
  document.querySelectorAll(".pagebody").forEach((el,i)=>{if(marks[i])el.innerHTML=marks[i];});
 }
-function highlightSelection(color){
- const sel=window.getSelection();if(!sel||sel.isCollapsed)return;
- const node=sel.anchorNode;const body=node&&(node.nodeType===1?node.closest(".pagebody"):node.parentElement?.closest(".pagebody"));
- if(!body||!body.contains(sel.focusNode))return;
- try{const mark=document.createElement("mark");if(color!=="gold")mark.dataset.color=color;const range=sel.getRangeAt(0);range.surroundContents(mark);sel.removeAllRanges();savePageMarks(state.current);}
- catch(e){alert("Para subrayar, selecciona texto dentro de un mismo párrafo o línea.");}
+let highlightEnabled=false,highlightColor="gold";
+function selectedPageBody(sel){
+ const node=sel?.anchorNode;const body=node&&(node.nodeType===1?node.closest(".pagebody"):node.parentElement?.closest(".pagebody"));
+ return body&&body.contains(sel.focusNode)?body:null;
 }
-$("#highlightGold").onclick=()=>highlightSelection("gold");
-$("#highlightBlue").onclick=()=>highlightSelection("blue");
-$("#clearMarks").onclick=()=>{if(!state.current)return;state.marks=state.marks||{};delete state.marks[state.current];savePageMarks(state.current);openTopic(state.current);};
+function highlightSelection(color=highlightColor){
+ const sel=window.getSelection();if(!sel||sel.isCollapsed)return false;
+ const body=selectedPageBody(sel);if(!body)return false;
+ try{
+  const range=sel.getRangeAt(0);
+  const mark=document.createElement("mark");if(color!=="gold")mark.dataset.color=color;
+  range.surroundContents(mark);sel.removeAllRanges();savePageMarks(state.current);
+  $("#highlightStatus").textContent="Subrayado guardado en este tema.";
+  return true;
+ }catch(e){$("#highlightStatus").textContent="Para subrayar, selecciona texto dentro de un mismo párrafo o línea.";return false;}
+}
+function chooseHighlightColor(color){
+ highlightColor=color;
+ document.querySelectorAll("[data-color]").forEach(b=>b.classList.toggle("primary",b.dataset.color===color));
+ const sel=window.getSelection();if(sel&&!sel.isCollapsed&&selectedPageBody(sel))highlightSelection(color);
+ else $("#highlightStatus").textContent="Color seleccionado. Ahora selecciona el texto que quieras marcar.";
+}
+[["#highlightGold","gold"],["#highlightBlue","blue"],["#highlightPink","pink"],["#highlightGreen","green"],["#highlightPurple","purple"],["#highlightOrange","orange"]].forEach(([id,color])=>{
+ const b=$(id);b.addEventListener("mousedown",e=>e.preventDefault());b.onclick=()=>chooseHighlightColor(color);
+});
+$("#toggleHighlight").onclick=()=>{
+ highlightEnabled=!highlightEnabled;
+ $("#toggleHighlight").classList.toggle("primary",highlightEnabled);
+ $("#toggleHighlight").setAttribute("aria-pressed",String(highlightEnabled));
+ $("#toggleHighlight").textContent=highlightEnabled?"✓ Subrayado automático: activado":"○ Subrayado automático: desactivado";
+ $("#highlightStatus").textContent=highlightEnabled?"Modo activo: cada selección de texto se subrayará con el color elegido.":"Modo desactivado. Puedes marcar texto pulsando un color.";
+};
+$("#clearMarks").onclick=()=>{if(!state.current)return;state.marks=state.marks||{};delete state.marks[state.current];save();openTopic(state.current);};
+
 function renderSchemes(){
  const entries=Object.entries(SCHEMES);
  $("#viewLabel").textContent="Esquemas de repaso";
@@ -342,16 +376,30 @@ function importStudyData(e){
 }
 function createFlashcardFromSelection(){
  const excerpt=(state.pendingExcerpt||"").trim();
- if(!excerpt){alert("Selecciona primero un fragmento del temario en la pestaña Lectura.");return;}
- const question=prompt("Escribe tu pregunta para esta tarjeta. La respuesta será exactamente el fragmento seleccionado:");
- if(!question||!question.trim())return;
+ if(!excerpt){alert("Primero selecciona con el ratón un fragmento del texto original del temario. Después pulsa «Crear tarjeta con selección».");return;}
  const t=TOPICS.find(x=>x.source===state.current);
- state.flashcards=state.flashcards||[];
- state.flashcards.push({id:"fc_"+Date.now(),topic:state.current,topicTitle:t?.title||"",front:question.trim(),back:excerpt,createdAt:Date.now(),dueAt:Date.now(),interval:0,repetitions:0});
- state.pendingExcerpt="";save();goWorkspace("tarjetas");
+ $("#viewer").innerHTML=`<div class="content"><div class="kicker">Nueva tarjeta · ${escapeHTML(t?.title||"Temario")}</div><h2>¿Qué quieres recordar?</h2>
+ <p class="small-muted">Escribe una pregunta que puedas intentar responder sin mirar el temario. Cuando repases la tarjeta, primero verás esa pregunta y después podrás descubrir la respuesta.</p>
+ <label for="flashcardQuestion" style="display:block;font-weight:700;margin:18px 0 7px">Tu pregunta</label>
+ <input id="flashcardQuestion" type="text" placeholder="Ej.: ¿Qué establece el artículo que acabo de estudiar?" style="width:100%;padding:12px;border:1px solid var(--line);border-radius:9px;font:inherit">
+ <div class="home-section"><div class="kicker">Respuesta guardada</div><div class="flashcard"><div class="flashcard-face">${escapeHTML(excerpt)}</div></div><p class="small-muted">Este texto se guarda literalmente, sin resumirlo ni modificarlo.</p></div>
+ <div class="toolgroup"><button class="btn primary" id="saveFlashcard">Guardar tarjeta</button><button class="btn" id="cancelFlashcard">Cancelar</button></div></div>`;
+ $("#saveFlashcard").onclick=()=>{
+  const question=$("#flashcardQuestion").value.trim();if(!question){alert("Escribe una pregunta para poder guardar la tarjeta.");$("#flashcardQuestion").focus();return;}
+  state.flashcards=state.flashcards||[];
+  state.flashcards.push({id:"fc_"+Date.now(),topic:state.current,topicTitle:t?.title||"",front:question,back:excerpt,createdAt:Date.now(),dueAt:Date.now(),interval:0,repetitions:0});
+  state.pendingExcerpt="";save();goWorkspace("tarjetas");
+ };
+ $("#cancelFlashcard").onclick=()=>{state.pendingExcerpt="";save();if(state.current)openTopic(state.current);else goWorkspace("lectura");};
 }
 $("#makeCardBtn").onclick=createFlashcardFromSelection;
-$("#viewer").addEventListener("mouseup",()=>{const sel=window.getSelection();const text=sel&&!sel.isCollapsed?sel.toString():"";if(text.trim()&&document.querySelector(".pagebody")?.contains(sel.anchorNode)) {state.pendingExcerpt=text;save();}});
+$("#viewer").addEventListener("mouseup",()=>{
+ const sel=window.getSelection();const selected=sel&&!sel.isCollapsed?sel.toString():"";
+ if(selected.trim()&&selectedPageBody(sel)){
+  state.pendingExcerpt=selected;save();
+  if(highlightEnabled)highlightSelection(highlightColor);
+ }
+});
 function renderFlashcards(){
  activeTab="tarjetas";$("#viewLabel").textContent="Tarjetas de memoria";
  const cards=state.flashcards||[],due=cards.filter(c=>(c.dueAt||0)<=Date.now());
