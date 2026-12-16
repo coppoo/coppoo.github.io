@@ -213,7 +213,7 @@ function formatSourcePage(raw){
   return '<div class="source-line '+cls+'">'+escapeHTML(content)+'</div>';
  }).join("");
 }
-function escapeHTML(s){return String(s).replace(/[&<>\"\']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",\"\": "&quot;","\'\`":"&#39;"}[c]));}
+function escapeHTML(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function doSearch(q){
  if(activeTab!=="lectura"){activeTab="lectura";document.querySelectorAll("[data-tab]").forEach(b=>b.classList.toggle("active",b.dataset.tab==="lectura"));}
  const host=$("#viewer");if(!q.trim()){if(state.current)openTopic(state.current);else host.innerHTML='<div class="empty">Escribe una palabra o concepto para buscar en el temario.</div>';return;}
