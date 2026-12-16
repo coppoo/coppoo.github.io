@@ -83,12 +83,59 @@ mark{background:#fff0bd;color:#5e4300;border-radius:2px}
 @media(max-width:900px){.layout{grid-template-columns:1fr}.sidebar,.rightpanel{position:relative;top:auto;max-height:none;overflow:visible}.rightpanel{grid-column:auto}.home-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.home-grid{grid-template-columns:1fr}.workspace-nav{gap:6px}.workspace-nav button{padding:8px 11px}.top{padding:20px 15px}.layout{padding:0 10px;margin:12px auto}.sidebar{max-height:none}.pagebody{font-size:12px;padding:14px}.toolbar{padding:10px}.tabbar{overflow-x:auto;white-space:nowrap}.home-topic{align-items:flex-start}}
 
+
+/* Banner e índice: identidad visual del aula */
+.top{position:relative;isolation:isolate;overflow:hidden;padding-top:34px;padding-bottom:24px;background:radial-gradient(ellipse at 82% 0%,#bd795d 0,transparent 31%),radial-gradient(ellipse at 65% 100%,#394d59 0,transparent 42%),linear-gradient(118deg,#182b3a 0%,#293c48 52%,#59463e 100%);border-bottom:0}
+.top:after{content:"";position:absolute;z-index:-1;width:380px;height:380px;border:1px solid #ffffff16;border-radius:50%;right:5%;top:-230px;box-shadow:0 0 0 32px #ffffff08,0 0 0 68px #ffffff05}
+.topline{align-items:center;min-height:112px}
+.hero-copy{max-width:760px}.hero-copy .eyebrow{display:flex;align-items:center;gap:9px;color:#e5b69f}
+.hero-dot{width:7px;height:7px;border-radius:50%;background:#e5a181;box-shadow:0 0 0 5px #e5a18122}
+.top h1{font-size:clamp(30px,4.2vw,46px);letter-spacing:-.045em;margin:10px 0}
+.top h1 span{color:#e5b69f}.top .subtitle{font-size:14px;color:#d4dfe4;max-width:650px}
+.hero-note{display:flex;align-items:center;gap:13px;padding:13px 17px;border:1px solid #ffffff24;background:#ffffff0c;border-radius:16px;backdrop-filter:blur(8px)}
+.hero-emblem{display:grid;place-items:center;width:48px;height:48px;border-radius:14px;background:linear-gradient(145deg,#e7b092,#b96e50);color:#233440;font:900 17px ui-sans-serif,system-ui;box-shadow:inset 0 1px #ffffff80}
+.hero-note b,.hero-note span{display:block}.hero-note b{font:700 12px ui-sans-serif,system-ui;color:#fff}.hero-note span{font:11px ui-sans-serif,system-ui;color:#c6d3d8;margin-top:4px}
+.workspace-nav{margin-top:24px;gap:7px}.workspace-nav button{border-color:#ffffff20;background:#ffffff0a;padding:9px 15px;transition:background .18s,transform .18s}.workspace-nav button:hover{transform:translateY(-1px)}
+.stats{margin-top:17px;gap:9px}.stat{background:#ffffff0a;border-color:#ffffff20;border-radius:11px;padding:8px 13px}.stat b{font-size:18px}.stat span{color:#c4d2d8}
+.sidebar{padding:17px 14px;background:linear-gradient(180deg,#fffefa,#fbf8f2)}
+.sidebar-heading{padding:3px 5px 13px;border-bottom:1px solid var(--line);margin-bottom:13px}
+.sidebar-heading span,.sidebar-heading b,.sidebar-heading small{display:block}
+.sidebar-heading span{font:800 9px ui-sans-serif,system-ui;letter-spacing:.15em;color:#b2765d}
+.sidebar-heading b{font:700 23px Georgia,serif;letter-spacing:-.03em;color:#283947;margin-top:3px}
+.sidebar-heading small{font:11px ui-sans-serif,system-ui;color:#89877f;margin-top:2px}
+.searchbox input{border-radius:11px;background:#fff;padding-top:12px;padding-bottom:12px}
+.filters{gap:5px}.chip{padding:6px 8px;font-size:10px;background:#fffdf9}.chip.active{background:#f5e5dc;border-color:#e5c4b4;color:#98543d}
+.group-title{display:flex;align-items:center;justify-content:space-between;margin:17px 4px 7px;padding-bottom:6px;border-bottom:1px solid #eee6dc;color:#9a6b55;font-size:9px;letter-spacing:.11em}
+.group-title:after{content:"";height:1px;flex:1;margin-left:9px;background:#eee6dc}
+.topic{position:relative;gap:8px;padding:9px 7px;margin:2px 0;border:1px solid transparent;transition:background .15s,border-color .15s}
+.topic:hover{background:#f8f1eb;border-color:#f0e2d7}.topic.active{background:linear-gradient(100deg,#f7e9e1,#fff9f4);border-color:#e9cdbf;color:#8f4b35;box-shadow:inset 3px 0 #b45d43}
+.topic .num{display:grid;place-items:center;min-width:27px;height:25px;padding:0;border-radius:7px;background:#f1eee8;color:#77766f;font:800 10px ui-sans-serif,system-ui}
+.topic.active .num{background:#b45d43;color:#fff}.topic .ttext{font:12px/1.35 ui-sans-serif,system-ui;color:#414b53}.topic.active .ttext{color:#854a36;font-weight:700}
+.topic .tick{font-size:11px}.sidefoot{background:#f7f2eb;border:1px solid #eee5db;border-radius:11px;padding:12px;margin-top:17px}
+@media(max-width:900px){.hero-note{display:none}}
+@media(max-width:600px){.topline{min-height:0}.top h1{font-size:31px}.workspace-nav{margin-top:18px}.stats{margin-top:14px}.stat{min-width:calc(50% - 6px)}}
+
+
+.test-config{border:1px solid var(--line);border-radius:16px;background:#fff;padding:18px;margin-top:18px}
+.test-config-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;font:13px ui-sans-serif,system-ui;margin-bottom:12px}
+.test-config-head span{font-size:11px;color:#8a6758;background:#f8eee8;border-radius:20px;padding:5px 9px}
+.test-topic-groups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}
+.test-topic-group-title{font:800 10px ui-sans-serif,system-ui;text-transform:uppercase;letter-spacing:.09em;color:#9a6b55;margin:5px 0 7px}
+.test-topic-option{display:grid;grid-template-columns:16px 27px minmax(0,1fr) auto;align-items:center;gap:7px;padding:8px 7px;border-bottom:1px solid #f0ece6;font:11px/1.3 ui-sans-serif,system-ui;cursor:pointer}
+.test-topic-option input{accent-color:#a85d43}.test-topic-number{display:grid;place-items:center;width:25px;height:24px;background:#f4eee8;border-radius:6px;color:#8e5a44;font-weight:800}
+.test-topic-name{color:#394650}.test-topic-option small{font-size:10px;color:#928d85;white-space:nowrap}
+.test-config-count{display:flex;align-items:center;gap:15px;flex-wrap:wrap;border-top:1px solid var(--line);margin-top:16px;padding-top:16px}
+.test-config-count label{font:12px ui-sans-serif,system-ui}.test-config-count select{border:1px solid var(--line);border-radius:9px;padding:8px 12px;background:#fff;color:#34414b}
+.test-config-count p{flex-basis:100%;margin:0}
+#buildCustomTest{margin-top:14px}
+@media(max-width:650px){.test-topic-groups{grid-template-columns:1fr}.test-topic-option{grid-template-columns:16px 27px minmax(0,1fr)}.test-topic-option small{grid-column:3}}
+
 </style>
 </head>
 <body>
 <header class="top">
- <div class="topline"><div><div class="eyebrow">Preparación de oposiciones · Administración General del Estado</div><h1>Auxiliar Administrativo · C2</h1><p class="subtitle">Una mesa de estudio digital para preparar la AGE C2: lee, subraya, conecta ideas y comprueba lo que sabes.</p></div><div class="eyebrow">Edición de estudio</div></div>
- <nav class="workspace-nav" aria-label="Secciones de estudio"><button data-workspace="inicio" class="active">⌂ Inicio</button><button data-workspace="lectura">▤ Temario</button><button data-workspace="esquemas">◇ Esquemas</button><button data-workspace="tests">✓ Tests</button><button data-workspace="tarjetas">▣ Tarjetas</button></nav>
+ <div class="topline"><div class="hero-copy"><div class="eyebrow"><span class="hero-dot"></span> AULA DE ESTUDIO · AGE</div><h1>Auxiliar Administrativo <span>· C2</span></h1><p class="subtitle">Tu espacio para preparar la oposición con método: estudia, relaciona conceptos y comprueba lo que sabes.</p></div><div class="hero-note"><div class="hero-emblem">C2</div><div><b>Tu preparación, a tu ritmo</b><span>Temario · Esquemas · Tests · Repaso</span></div></div></div>
+ <nav class="workspace-nav" aria-label="Secciones de estudio"><button data-workspace="inicio" class="active">⌂ Inicio</button><button data-workspace="lectura">▤ Temario</button><button data-workspace="esquemas">◇ Esquemas</button><button data-workspace="tests">✓ Simulacros</button><button data-workspace="tarjetas">▣ Tarjetas</button></nav>
  <div class="stats">
   <div class="stat"><b id="statTopics">27</b><span>documentos</span></div>
   <div class="stat"><b id="statPages">—</b><span>páginas extraídas</span></div>
@@ -98,6 +145,7 @@ mark{background:#fff0bd;color:#5e4300;border-radius:2px}
 </header>
 <div class="layout">
  <aside class="sidebar">
+  <div class="sidebar-heading"><span>ÍNDICE DE ESTUDIO</span><b>Tu temario</b><small>27 documentos · 2 bloques</small></div>
   <div class="searchbox"><span>⌕</span><input id="search" type="search" placeholder="Buscar en todo el temario…" autocomplete="off"></div>
   <div class="filters">
    <button class="chip active" data-filter="Todos">Todos</button>
@@ -164,8 +212,8 @@ function renderList(){
  const host=$("#topicList");host.innerHTML="";
  let last="";
  filtered().forEach(t=>{
-  if(t.category!==last){last=t.category;let h=document.createElement("div");h.className="group-title";h.textContent=last;host.appendChild(h);}
-  const b=document.createElement("button");b.className="topic"+(state.current===t.source?" active":"");
+  if(t.category!==last){last=t.category;const count=TOPICS.filter(x=>x.category===last).length;let h=document.createElement("div");h.className="group-title";h.textContent=last+" · "+count;host.appendChild(h);}
+  const b=document.createElement("button");b.className="topic"+(state.current===t.source?" active":"");b.title="Abrir "+t.title;
   const n=document.createElement("span");n.className="num";n.textContent=String(t.number).padStart(2,"0");
   const tx=document.createElement("span");tx.className="ttext";tx.textContent=t.title;
   const tick=document.createElement("span");tick.className="tick";tick.textContent=state.done.includes(t.source)?"✓":"";
@@ -264,7 +312,7 @@ function setTab(tab){
  activeTab=tab;document.querySelectorAll("[data-tab]").forEach(b=>b.classList.toggle("active",b.dataset.tab===tab));
  if(tab==="lectura"){if(state.current)openTopic(state.current);else $("#viewer").innerHTML='<div class="empty">Selecciona un tema para comenzar.</div>';}
  if(tab==="esquemas")renderSchemes();
- if(tab==="tests")renderTests();
+ if(tab==="tests")renderTopicTests();
 }
 document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>setTab(b.dataset.tab));
 function syncNotes(){
@@ -319,25 +367,64 @@ $("#toggleHighlight").onclick=()=>{
 $("#clearMarks").onclick=()=>{if(!state.current)return;state.marks=state.marks||{};delete state.marks[state.current];save();openTopic(state.current);};
 
 function renderSchemes(){
- const entries=Object.entries(SCHEMES);
- $("#viewLabel").textContent="Esquemas de repaso";
- $("#viewer").innerHTML=`<div class="content"><div class="kicker">Mapas visuales</div><h2>Esquemas para conectar conceptos</h2><p style="color:#777;font-size:13px">Se muestran esquemas únicamente en apartados donde el temario facilita una secuencia o estructura clara. Son guías de repaso: el desarrollo íntegro permanece en Lectura.</p>${entries.map(([num,s])=>`<section class="scheme" style="padding:18px"><div class="kicker">Tema ${num}</div><h2 style="font-size:21px;margin:5px 0">${s.title}</h2><p style="font-size:12px;color:#777;margin-bottom:15px">${s.sub}</p>${s.steps.map((st,i)=>`<div class="scheme"><div class="scheme-step"><span class="scheme-num">${st[0]}</span><div><h3>${st[1]}</h3><p>${st[2]}</p></div></div></div>${i<s.steps.length-1?'<div class="scheme-arrow">↓</div>':''}`).join("")}<button class="btn" onclick="openTopicByNum(${num})">Abrir tema completo →</button></section>`).join("")}<div class="intro">Los esquemas se irán ampliando cuando una estructura, clasificación o procedimiento del material se preste a una representación visual útil. No sustituyen al texto ni incorporan reglas ajenas al temario.</div></div>`;
+ const selected=TOPICS.find(x=>x.source===state.current);
+ const entries=selected&&selected.category==="Organización Pública"&&SCHEMES[String(selected.number)]?[[String(selected.number),SCHEMES[String(selected.number)]]]:selected?[]:Object.entries(SCHEMES);
+ $("#viewLabel").textContent=selected?"Esquema · "+topicLabel(selected):"Esquemas de repaso";
+ const intro='<p class="small-muted">Esquemas disponibles a partir del material incorporado. No sustituyen al texto íntegro del tema.</p>';
+ const empty=selected?'<div class="empty"><div style="font-size:30px;margin-bottom:8px">◇</div><b>Todavía no hay un esquema para este tema</b><p>Este espacio mostrará únicamente los esquemas vinculados al tema seleccionado cuando estén disponibles.</p></div>':'<div class="empty">Todavía no hay esquemas incorporados.</div>';
+ $("#viewer").innerHTML='<div class="content"><div class="kicker">Mapas visuales</div><h2>'+(selected?escapeHTML(topicLabel(selected)):"Esquemas para conectar conceptos")+'</h2>'+intro+(entries.length?entries.map(([num,sc])=>'<section class="scheme" style="padding:18px"><div class="kicker">Tema '+num+'</div><h2 style="font-size:21px;margin:5px 0">'+escapeHTML(sc.title)+'</h2><p style="font-size:12px;color:#777;margin-bottom:15px">'+escapeHTML(sc.sub)+'</p>'+sc.steps.map((st,i)=>'<div class="scheme"><div class="scheme-step"><span class="scheme-num">'+escapeHTML(st[0])+'</span><div><h3>'+escapeHTML(st[1])+'</h3><p>'+escapeHTML(st[2])+'</p></div></div></div>'+(i<sc.steps.length-1?'<div class="scheme-arrow">↓</div>':'')).join("")+'<button class="btn" onclick="openTopicByNum('+num+')">Abrir tema completo →</button></section>').join(""):empty)+'</div>';
 }
 function openTopicByNum(num){const t=TOPICS.find(x=>String(x.number)===String(num));if(t){setTab("lectura");openTopic(t.source);}}
+let activeTestQuestions=TESTS.slice();
+function startTestSession(questions){
+ activeTestQuestions=questions.slice();testAnswers={};testSubmitted=false;testIndex=0;
+ if(!activeTestQuestions.length)return;
+ $("#testArea").innerHTML="";
+ renderTestQuestions();
+}
+function renderTopicTests(){
+ const topic=TOPICS.find(x=>x.source===state.current),topicIndex=TOPICS.indexOf(topic);
+ const questions=TESTS.filter(q=>q.topic===topicIndex);
+ $("#viewLabel").textContent="Test · "+(topic?topicLabel(topic):"Tema no seleccionado");
+ if(!topic){$("#viewer").innerHTML='<div class="empty">Selecciona un tema en el índice para ver sus preguntas.</div>';return;}
+ $("#viewer").innerHTML='<div class="content"><div class="kicker">Práctica por tema</div><h2>'+escapeHTML(topicLabel(topic))+'</h2><p class="small-muted">Este test contiene únicamente preguntas vinculadas a este tema.</p><div class="meta"><span>'+questions.length+' preguntas disponibles</span><span>4 alternativas</span></div><div id="testArea"></div>'+(questions.length?'<button class="btn primary" id="startTopicTest">Empezar test de este tema</button>':'<div class="empty"><b>Aún no hay preguntas disponibles para este tema.</b><p>No se mostrarán preguntas de otros temas ni se crearán preguntas sin contrastarlas con el documento correspondiente.</p></div>')+'</div>';
+ $("#startTopicTest")?.addEventListener("click",()=>startTestSession(questions));
+}
 function renderTests(){
- $("#viewLabel").textContent="Entrenamiento tipo test";
- const topicsUsed=[...new Set(TESTS.map(x=>x.topic))];
- $("#viewer").innerHTML=`<div class="content"><div class="kicker">Entrenamiento activo</div><h2>Comprueba lo que sabes</h2><p style="color:#777;font-size:13px">Preguntas de cuatro alternativas elaboradas a partir de los contenidos localizados en los documentos. Responde y corrige al terminar; cada explicación remite al contenido del temario.</p><div class="meta"><span>${TESTS.length} preguntas iniciales</span><span>4 opciones</span><span>Corrección explicada</span></div><div class="toolgroup" style="margin-bottom:18px"><button class="btn primary" id="startTest">Empezar test completo</button><button class="btn" id="resetTest">Reiniciar</button></div><div id="testArea"></div><div class="intro" style="margin-top:22px">Banco inicial de preguntas. Se ampliará por temas y con simulacros más largos; no se presentarán preguntas como oficiales ni se inventarán referencias normativas.</div></div>`;
- $("#startTest").onclick=()=>{testAnswers={};testSubmitted=false;testIndex=0;renderTestQuestions();};
- $("#resetTest").onclick=()=>{testAnswers={};testSubmitted=false;$("#testArea").innerHTML="";};
+ $("#viewLabel").textContent="Configurar simulacro";
+ const counts=TOPICS.map((t,i)=>({t,i,count:TESTS.filter(q=>q.topic===i).length}));
+ const available=counts.filter(x=>x.count>0);
+ const selected=available.map(x=>x.i);
+ $("#viewer").innerHTML='<div class="content"><div class="kicker">Simulacros personalizados</div><h2>Prepara tu test</h2><p class="small-muted">Elige uno o varios temas y el número de preguntas. Solo se utilizarán preguntas que ya existen en el banco y que están asociadas a esos temas.</p><div class="test-config"><div class="test-config-head"><b>1. Selecciona los temas</b><span id="selectedQuestionCount">'+TESTS.length+' preguntas disponibles</span></div><div class="test-topic-groups" id="testTopicGroups">'+["Organización Pública","Actividad Administrativa y Ofimática"].map(cat=>'<div class="test-topic-group"><div class="test-topic-group-title">'+escapeHTML(cat)+'</div>'+counts.filter(x=>x.t.category===cat).map(x=>'<label class="test-topic-option"><input type="checkbox" data-test-topic="'+x.i+'" '+(x.count?'checked':'')+'><span class="test-topic-number">'+String(x.t.number).padStart(2,"0")+'</span><span class="test-topic-name">'+escapeHTML(x.t.title)+'</span><small>'+x.count+' '+(x.count===1?'pregunta':'preguntas')+'</small></label>').join("")+'</div>').join("")+'</div><div class="test-config-count"><label for="testQuestionCount"><b>2. Número de preguntas</b></label><select id="testQuestionCount"></select><p class="small-muted" id="testConfigHint"></p></div><button class="btn primary" id="buildCustomTest" disabled>Empezar simulacro</button><div id="testArea"></div></div><div class="intro" style="margin-top:22px">Banco actual: '+TESTS.length+' preguntas. El número máximo depende de los temas seleccionados y aumentará cuando se incorporen nuevas preguntas contrastadas con los documentos.</div></div>';
+ const updateConfig=()=>{
+  const checked=[...document.querySelectorAll("[data-test-topic]:checked")].map(el=>Number(el.dataset.testTopic));
+  const n=TESTS.filter(q=>checked.includes(q.topic)).length;
+  $("#selectedQuestionCount").textContent=n+" preguntas disponibles";
+  const select=$("#testQuestionCount"),previous=Number(select.value)||Math.min(10,n);
+  select.innerHTML=Array.from({length:n},(_,i)=>'<option value="'+(i+1)+'">'+(i+1)+' '+((i+1)===1?'pregunta':'preguntas')+'</option>').join("");
+  if(n){select.value=String(Math.min(previous,n));$("#buildCustomTest").disabled=false;$("#testConfigHint").textContent="Puedes elegir entre 1 y "+n+" preguntas de los temas marcados.";}
+  else{$("#buildCustomTest").disabled=true;$("#testConfigHint").textContent="Los temas seleccionados todavía no tienen preguntas en el banco.";}
+ };
+ document.querySelectorAll("[data-test-topic]").forEach(el=>el.addEventListener("change",updateConfig));
+ updateConfig();
+ $("#buildCustomTest").onclick=()=>{
+  const checked=[...document.querySelectorAll("[data-test-topic]:checked")].map(el=>Number(el.dataset.testTopic));
+  const pool=TESTS.filter(q=>checked.includes(q.topic));
+  const amount=Number($("#testQuestionCount").value);
+  for(let i=pool.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]];}
+  startTestSession(pool.slice(0,amount));
+ };
 }
 function renderTestQuestions(){
- const area=$("#testArea");
- area.innerHTML=TESTS.map((q,i)=>`<section class="scheme" id="question${i}"><div class="meta"><span>Pregunta ${i+1} de ${TESTS.length}</span><span>${escapeHTML(TOPICS[q.topic].title)}</span></div><h3 style="font:700 16px/1.4 Georgia,serif;margin:5px 0 13px">${q.q}</h3>${q.a.map((a,j)=>`<label style="display:flex;gap:9px;align-items:flex-start;padding:9px;border:1px solid var(--line);border-radius:8px;margin:6px 0;font:13px/1.4 ui-sans-serif,system-ui;cursor:pointer"><input type="radio" name="q${i}" value="${j}" ${testAnswers[i]===j?"checked":""} ${testSubmitted?"disabled":""}> <span><b>${"ABCD"[j]}.</b> ${a}</span></label>`).join("")}${testSubmitted?`<div class="intro" style="margin:12px 0 0;background:${testAnswers[i]===q.c?"#edf7f0":"#fff2eb"};border-color:${testAnswers[i]===q.c?"#c9e6d2":"#f0d4c6"}"><b>${testAnswers[i]===q.c?"Correcto":"Respuesta correcta: "+ "ABCD"[q.c]}</b><br>${q.why}</div>`:""}</section>`).join("")+(!testSubmitted?'<button class="btn primary" id="correctTest">Corregir test</button>':'');
- if(!testSubmitted)TESTS.forEach((q,i)=>area.querySelectorAll(`input[name="q${i}"]`).forEach(el=>el.onchange=()=>{testAnswers[i]=Number(el.value);}));
- if(!testSubmitted)$("#correctTest").onclick=()=>{testSubmitted=true;renderTestQuestions();const score=TESTS.filter((q,i)=>testAnswers[i]===q.c).length;area.insertAdjacentHTML("afterbegin",`<div class="intro"><b>Resultado: ${score} / ${TESTS.length}</b> · ${Math.round(score/TESTS.length*100)}% de aciertos. Revisa las explicaciones de cada pregunta.</div>`);};
+ const area=$("#testArea"),questions=activeTestQuestions;
+ area.innerHTML=questions.map((q,i)=>'<section class="scheme" id="question'+i+'"><div class="meta"><span>Pregunta '+(i+1)+' de '+questions.length+'</span><span>'+escapeHTML(topicLabel(TOPICS[q.topic]))+'</span></div><h3 style="font:700 16px/1.4 Georgia,serif;margin:5px 0 13px">'+escapeHTML(q.q)+'</h3>'+q.a.map((a,j)=>'<label style="display:flex;gap:9px;align-items:flex-start;padding:9px;border:1px solid var(--line);border-radius:8px;margin:6px 0;font:13px/1.4 ui-sans-serif,system-ui;cursor:pointer"><input type="radio" name="q'+i+'" value="'+j+'" '+(testAnswers[i]===j?"checked":"")+' '+(testSubmitted?"disabled":"")+'> <span><b>'+"ABCD"[j]+'.</b> '+escapeHTML(a)+'</span></label>').join("")+(testSubmitted?'<div class="intro" style="margin:12px 0 0;background:'+(testAnswers[i]===q.c?"#edf7f0":"#fff2eb")+';border-color:'+(testAnswers[i]===q.c?"#c9e6d2":"#f0d4c6")+'"><b>'+(testAnswers[i]===q.c?"Correcto":"Respuesta correcta: "+"ABCD"[q.c])+'</b><br>'+escapeHTML(q.why)+'</div>':"")+'</section>').join("")+(!testSubmitted?'<button class="btn primary" id="correctTest">Corregir test</button>':'');
+ if(!testSubmitted)questions.forEach((q,i)=>area.querySelectorAll('input[name="q'+i+'"]').forEach(el=>el.onchange=()=>{testAnswers[i]=Number(el.value);}));
+ if(!testSubmitted)$("#correctTest").onclick=()=>{
+  testSubmitted=true;renderTestQuestions();
+  const score=questions.filter((q,i)=>testAnswers[i]===q.c).length;
+  area.insertAdjacentHTML("afterbegin",'<div class="intro"><b>Resultado: '+score+' / '+questions.length+'</b> · '+Math.round(score/questions.length*100)+'% de aciertos. Revisa las explicaciones de cada pregunta.</div>');
+ };
 }
-
 
 let workspace="inicio";
 function goWorkspace(name){
@@ -345,6 +432,7 @@ function goWorkspace(name){
  document.querySelectorAll("[data-workspace]").forEach(b=>b.classList.toggle("active",b.dataset.workspace===name));
  if(name==="inicio")renderHome();
  else if(name==="tarjetas")renderFlashcards();
+ else if(name==="tests"){activeTab="tests";document.querySelectorAll("[data-tab]").forEach(b=>b.classList.toggle("active",b.dataset.tab==="tests"));renderTests();}
  else setTab(name);
 }
 document.querySelectorAll("[data-workspace]").forEach(b=>b.addEventListener("click",()=>goWorkspace(b.dataset.workspace)));
