@@ -49,7 +49,7 @@ h2{font-size:clamp(24px,3vw,34px);line-height:1.15;letter-spacing:-.025em;margin
 .intro{background:#f7f9fd;border:1px solid #e8edf7;border-radius:12px;padding:13px 15px;color:#56647b;font-size:13px;margin-bottom:22px}
 .page{border:1px solid var(--line);border-radius:11px;margin:13px 0;background:#fff;overflow:hidden}
 .pagehead{display:flex;justify-content:space-between;align-items:center;padding:8px 13px;background:#f7f8fb;border-bottom:1px solid var(--line);color:#8993a5;font-size:10px;text-transform:uppercase;letter-spacing:.08em;font-weight:800}
-.pagebody{padding:22px 26px;white-space:pre-line;overflow-wrap:anywhere;font-family:Georgia,"Palatino Linotype","Book Antiqua",serif;font-size:15.5px;line-height:1.85;color:#343a40;letter-spacing:.005em}.pagebody mark{background:#ffe39a;color:#533d14;padding:0 2px;border-radius:3px;box-decoration-break:clone;-webkit-box-decoration-break:clone}.pagebody mark[data-color="blue"]{background:#dce9ff;color:#203e6e}.pagebody mark[data-color="pink"]{background:#f8dfe8;color:#74374d}.pagebody mark[data-color="green"]{background:#dff1df;color:#285b35}.pagebody mark[data-color="purple"]{background:#ece2fa;color:#573a7c}.pagebody mark[data-color="orange"]{background:#ffe5cf;color:#81451d}
+.pagebody{padding:24px 30px;white-space:normal;overflow-wrap:anywhere;font-family:Georgia,"Palatino Linotype","Book Antiqua",serif;font-size:16px;line-height:1.8;color:#343a40;letter-spacing:.002em}.pagebody .source-line{min-height:1.15em;white-space:pre-wrap}.pagebody .source-line.blank{height:.65em;min-height:.65em}.pagebody .source-line.heading{margin:1.25em 0 .45em;color:#263b55;font-family:Arial,sans-serif;font-size:.94em;font-weight:800;line-height:1.45;letter-spacing:.015em}.pagebody .source-line.subheading{margin:.85em 0 .3em;color:#465b70;font-family:Arial,sans-serif;font-weight:750;line-height:1.5}.pagebody .source-line.bullet{position:relative;padding-left:1.5em;margin:.2em 0}.pagebody .source-line.bullet:before{content:"";position:absolute;left:.35em;top:.78em;width:6px;height:6px;border-radius:50%;background:#b45d43}.pagebody mark{background:#ffe39a;color:#533d14;padding:0 2px;border-radius:3px;box-decoration-break:clone;-webkit-box-decoration-break:clone}.pagebody mark[data-color="blue"]{background:#dce9ff;color:#203e6e}.pagebody mark[data-color="pink"]{background:#f8dfe8;color:#74374d}.pagebody mark[data-color="green"]{background:#dff1df;color:#285b35}.pagebody mark[data-color="purple"]{background:#ece2fa;color:#573a7c}.pagebody mark[data-color="orange"]{background:#ffe5cf;color:#81451d}
 .notes-wrap{margin-top:25px;border-top:1px solid var(--line);padding-top:20px}
 .notes-wrap label{font-size:13px;font-weight:800;display:block;margin-bottom:8px}
 .notes{width:100%;min-height:110px;border:1px solid var(--line);border-radius:10px;padding:12px;resize:vertical;outline:none}
@@ -186,7 +186,7 @@ function openTopic(src){
  const t=TOPICS.find(x=>x.source===src);if(!t)return;
  state.current=src;save();renderList();
  $("#viewLabel").textContent=t.category+" · "+t.page_count+" páginas";
- let pages=t.pages.map((p,i)=>`<section class="page"><div class="pagehead"><span>Contenido original extraído</span><span>Página ${i+1} de ${t.page_count}</span></div><div class="pagebody">${escapeHTML(p)}</div></section>`).join("");
+ let pages=t.pages.map((p,i)=>`<section class="page"><div class="pagehead"><span>Contenido original extraído</span><span>Página ${i+1} de ${t.page_count}</span></div><div class="pagebody">${formatSourcePage(p)}</div></section>`).join("");
  const isDone=state.done.includes(src);
  $("#viewer").innerHTML=`<article class="content">
   <div class="kicker">${escapeHTML(t.category)}</div><h2>${escapeHTML(t.title)}</h2>
@@ -199,7 +199,21 @@ function openTopic(src){
  $("#copyTitle").onclick=()=>navigator.clipboard?.writeText(t.title);
  syncNotes();applyMarks(src);
 }
-function escapeHTML(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function formatSourcePage(raw){
+ const lines=String(raw).replace(/\r/g,"").split("\n");
+ const cleaned=lines.filter(line=>!/^[ \t]*TEMA?\s*\d+\s*AUXAGE\b.*\b2025[ \t]*$/i.test(line));
+ return cleaned.map(line=>{
+  const trimmed=line.trim();
+  if(!trimmed)return '<div class="source-line blank"></div>';
+  const bullet=/^\s*/.test(trimmed);
+  const content=bullet?trimmed.replace(/^\s*/,""):trimmed;
+  const heading=/^(?:TEMA\s+\d+\s*:|\d+(?:\.\d+)*[.)]?\s+[A-ZÁÉÍÓÚÜÑ¿¡(]|[A-ZÁÉÍÓÚÜÑ0-9 ,:;¿¡()–—-]{5,})$/.test(content) && content.length<145;
+  const subheading=!bullet&&!heading&&content.length<115&&/^(?:\d+(?:\.\d+)*[.)]?\s+|[A-ZÁÉÍÓÚÜÑ][^.!?]{2,}:$)/.test(content);
+  const cls=bullet?"bullet":heading?"heading":subheading?"subheading":"";
+  return '<div class="source-line '+cls+'">'+escapeHTML(content)+'</div>';
+ }).join("");
+}
+function escapeHTML(s){return String(s).replace(/[&<>\"\']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",\"\": "&quot;","\'\`":"&#39;"}[c]));}
 function doSearch(q){
  if(activeTab!=="lectura"){activeTab="lectura";document.querySelectorAll("[data-tab]").forEach(b=>b.classList.toggle("active",b.dataset.tab==="lectura"));}
  const host=$("#viewer");if(!q.trim()){if(state.current)openTopic(state.current);else host.innerHTML='<div class="empty">Escribe una palabra o concepto para buscar en el temario.</div>';return;}
