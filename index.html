@@ -207,7 +207,7 @@ function formatSourcePage(raw){
   if(!trimmed)return '<div class="source-line blank"></div>';
   const bullet=/^\s*/.test(trimmed);
   const content=bullet?trimmed.replace(/^\s*/,""):trimmed;
-  const heading=/^(?:TEMA\s+\d+\s*:|\d+(?:\.\d+)*[.)]?\s+[A-ZÁÉÍÓÚÜÑ¿¡(]|[A-ZÁÉÍÓÚÜÑ0-9 ,:;¿¡()–—-]{5,})$/.test(content) && content.length<145;
+  const heading=/^(?:TEMA\s+\d+\s*:|\d+(?:\.\d+)*[.)]?\s+[A-ZÁÉÍÓÚÜÑ¿¡(]|[A-ZÁÉÍÓÚÜÑ0-9 .,;:¿¡()–—-]{5,})$/.test(content) && content.length<145;
   const subheading=!bullet&&!heading&&content.length<115&&/^(?:\d+(?:\.\d+)*[.)]?\s+|[A-ZÁÉÍÓÚÜÑ][^.!?]{2,}:$)/.test(content);
   const cls=bullet?"bullet":heading?"heading":subheading?"subheading":"";
   return '<div class="source-line '+cls+'">'+escapeHTML(content)+'</div>';
