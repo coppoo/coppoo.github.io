@@ -79,7 +79,12 @@ h2.sec{font-size:27px;margin:40px 0 6px;letter-spacing:-.01em}
 .tema-layout{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:22px;align-items:start}
 .reading{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:38px 44px;box-shadow:var(--shadow);
  font-family:Georgia,"Times New Roman",serif;font-size:var(--readsize);line-height:1.78}
-.reading p{margin:0 0 1.05em}
+.reading p{position:relative;margin:0 0 1.05em;padding:3px 9px;margin-left:-9px;margin-right:-9px;border-radius:9px;cursor:pointer;transition:background .18s}
+.reading p:hover{background:#f6efdd}
+.reading p.para-amarillo{background:#fdf0b3}
+.reading p.para-amarillo:hover{background:#fbe98f}
+.reading p.para-rojo{background:#fbd9d3}
+.reading p.para-rojo:hover{background:#f8c6bd}
 .reading p.bullet{padding-left:1.5em;text-indent:-1.05em}
 .reading h3{font-size:1.22em;margin:1.5em 0 .65em;line-height:1.32}
 .reading h4{font-size:1.04em;margin:1.35em 0 .55em}
@@ -164,11 +169,34 @@ mark.search{background:var(--hl-amarillo);border-radius:3px;padding:0 2px}
 .daychecks{display:flex;gap:7px;flex-wrap:wrap}
 .daychecks label{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:8px 13px;font-weight:700;font-size:13.5px;cursor:pointer}
 .daychecks input{accent-color:var(--terra);margin-right:5px}
+/* anotaciones ancladas */
+.para-actions{position:absolute;top:2px;right:-6px;display:flex;gap:5px;z-index:2}
+.para-note-btn{width:28px;height:28px;border-radius:50%;
+ border:1px solid var(--line);background:var(--card);color:var(--terra);font-size:13.5px;line-height:1;
+ opacity:0;transition:opacity .15s;box-shadow:var(--shadow)}
+.reading p:hover .para-note-btn{opacity:1}
+.para-note-btn.has{opacity:1;background:var(--terra);color:#fff;border-color:var(--terra)}
+.para-card-chip{font-family:"Avenir Next","Segoe UI",Helvetica,Arial,sans-serif;font-size:13px;font-weight:700;
+ color:#44531f;background:var(--olive-soft);border:1px solid #c9d4a8;border-radius:999px;
+ padding:6px 13px;margin:-.35em 0 1.05em;cursor:pointer;display:inline-block}
+.sel-toolbar{position:fixed;z-index:95;background:var(--ink);border-radius:999px;padding:5px;
+ display:flex;gap:4px;box-shadow:0 12px 32px rgba(0,0,0,.28)}
+.sel-toolbar button{border:0;background:transparent;color:var(--paper);font-weight:800;font-size:13.5px;
+ padding:8px 14px;border-radius:999px;cursor:pointer}
+.sel-toolbar button:hover{background:rgba(255,255,255,.16)}
+.anno{font-family:"Avenir Next","Segoe UI",Helvetica,Arial,sans-serif;font-size:14.5px;line-height:1.6;
+ background:#fff8e6;border:1px solid #ecd9a0;border-left:5px solid var(--gold);border-radius:12px;
+ padding:11px 15px;margin:-.35em 0 1.05em;cursor:pointer;color:#4a3f1d}
+.anno:hover{border-color:var(--gold)}
+.anno .anno-k{font-size:10.5px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--gold);display:block;margin-bottom:2px}
+.anno-item{font-size:13.5px;line-height:1.55;padding:9px 0;border-bottom:1px dashed var(--line);cursor:pointer}
+.anno-item:last-child{border:0}.anno-item:hover{color:var(--terra)}
+.anno-item small{color:var(--muted);display:block}
 @media(max-width:960px){.tema-layout{grid-template-columns:1fr}.tools{position:static}.two{grid-template-columns:1fr}}
 @media(max-width:760px){
  .header-in{flex-wrap:wrap;height:auto;padding:12px 0;gap:10px}
  nav.main{order:3;width:100%;overflow-x:auto;padding-bottom:4px}
- .searchbox{flex:1}.banner{padding:28px 22px}.reading{padding:26px 20px}.cal-cell{min-height:74px;padding:5px}.cal-ev{font-size:10.5px;padding:3px 5px}.qcard{padding:24px 18px}.flash{padding:26px 20px}
+ .searchbox{flex:1}.banner{padding:28px 22px}.reading{padding:26px 20px}.cal-cell{min-height:74px;padding:5px}.para-note-btn{opacity:.6}.para-actions{right:-2px}.cal-ev{font-size:10.5px;padding:3px 5px}.qcard{padding:24px 18px}.flash{padding:26px 20px}
  .wrap{padding:0 15px}
 }
 @media print{header,footer,.tools,.tabs,.pagenav{display:none!important}.reading{border:0;box-shadow:none}}
@@ -203,7 +231,7 @@ let T = null;        // test en curso
 let review = null;   // repaso de tarjetas
 let customSel = new Set();
 
-function blankState(){return {status:{},pagesRead:{},notes:{},highlights:[],cards:[],tests:[],activity:[],lastTema:null,lastPage:1,planEvents:[],updatedAt:0};}
+function blankState(){return {status:{},pagesRead:{},notes:{},highlights:[],cards:[],tests:[],activity:[],lastTema:null,lastPage:1,planEvents:[],paraMarks:{},annotations:[],updatedAt:0};}
 function loadState(){
   try{const s=JSON.parse(localStorage.getItem(LS)); if(s&&typeof s==="object")return Object.assign(blankState(),s);}catch(e){}
   const s=blankState();
@@ -243,7 +271,7 @@ function renderNav(){
   $("#mainNav").innerHTML=NAV.map(([k,label])=>
     `<button class="${active===k?"on":""}" onclick="go('${k}')">${label}${k==="tarjetas"&&cardsDue().length?` (${cardsDue().length})`:""}</button>`).join("");
 }
-function go(name){view={name,tema:null,tab:"lectura",page:1,allPages:false};render();window.scrollTo(0,0);}
+function go(name){view={name,tema:null,tab:"lectura",page:1,allPages:true,fresh:true,scrollToPage:null};render();window.scrollTo(0,0);}
 function render(){
   renderNav();
   ({inicio:renderInicio,temario:renderTemario,esquemas:renderEsquemas,tests:renderTests,
@@ -336,11 +364,12 @@ function renderTemario(){
   $("#app").innerHTML=h;
 }
 function openTema(id,page,tab){
-  view={name:"tema",tema:id,tab:tab||"lectura",page:page||1,allPages:false};
+  view={name:"tema",tema:id,tab:tab||"lectura",page:page||1,allPages:true,fresh:true,
+        scrollToPage:(page&&page>1)?page:null};
   S.lastTema=id; S.lastPage=view.page; save();
   render(); window.scrollTo(0,0);
 }
-function setTemaTab(tab){view.tab=tab;render();window.scrollTo(0,0);}
+function setTemaTab(tab){view.tab=tab;view.fresh=true;render();window.scrollTo(0,0);}
 function setStatus(id,st){
   S.status[id]=st;
   if(st==="estudiado")logActivity(`Tema ${temaById(id).n} (${temaById(id).short}) marcado como estudiado.`);
@@ -371,6 +400,7 @@ function headingsOf(t){
 }
 function renderTema(){
   const t=temaById(view.tema), st=statusOf(t.id);
+  const keepY=window.scrollY||0;
   let h=`<button class="btn small" onclick="go('temario')">← Temario</button>
   <div style="margin-top:16px"><span class="chip terra">${BLOQUES[t.b]}</span><span class="chip">Tema ${t.n}</span>
   <span class="chip">${t.pages} páginas</span><span class="chip">${fmt(t.words)} palabras</span><span class="chip olive">${temaProgress(t)}% leído</span></div>
@@ -392,9 +422,33 @@ function renderTema(){
     ${testHistoryHtml(t.id)}</div>`;
   $("#app").innerHTML=h;
   if(view.tab==="lectura"){
-    markPageRead(t.id,view.page);
     document.addEventListener("mouseup",onSelection);
+    if(view.allPages)observePages(t); else markPageRead(t.id,view.page);
+    if(view.scrollToPara){
+      const el=document.getElementById(view.scrollToPara);
+      if(el)el.scrollIntoView({block:"center"});
+      view.scrollToPara=null;
+    }else if(view.scrollToPage){
+      const el=document.getElementById("pg-"+view.scrollToPage);
+      if(el)el.scrollIntoView({block:"start"});
+      view.scrollToPage=null;
+    }else if(!view.fresh){
+      window.scrollTo(0,keepY);
+    }
   }
+  view.fresh=false;
+}
+let pageObserver=null;
+function observePages(t){
+  // marca como leída cada página cuando entra en pantalla al hacer scroll
+  if(typeof IntersectionObserver==="undefined"){markPageRead(t.id,1);return;}
+  if(pageObserver)pageObserver.disconnect();
+  pageObserver=new IntersectionObserver(entries=>{
+    entries.forEach(en=>{
+      if(en.isIntersecting)markPageRead(t.id,parseInt(en.target.dataset.page));
+    });
+  },{rootMargin:"-15% 0px -55% 0px"});
+  document.querySelectorAll(".pagemark").forEach(el=>pageObserver.observe(el));
 }
 function testHistoryHtml(temaId){
   const hist=S.tests.filter(x=>x.tema===temaId).slice(0,5);
@@ -416,8 +470,23 @@ function paraHtml(t,page,idx,text){
     for(let k=0;k<=hl.occ;k++){at=body.indexOf(needle,from); if(at<0)break; from=at+needle.length;}
     if(at>=0)body=body.slice(0,at)+`<mark class="hl hl-${hl.color}" title="Pulsa para eliminar este subrayado" onclick="removeHighlight('${hl.id}')">${needle}</mark>`+body.slice(at+needle.length);
   }
-  const bullet=/^[•·\-–—]\s/.test(text)?' class="bullet"':"";
-  return `<p${bullet} data-para="${idx}">${body}</p>`;
+  const bullet=/^[•·\-–—]\s/.test(text)?"bullet":"";
+  const mark=(S.paraMarks||{})[t.id+"|"+page+"|"+idx];
+  const cls=[bullet,mark?"para-"+mark:""].filter(Boolean).join(" ");
+  const annos=(S.annotations||[]).filter(x=>x.tema===t.id&&x.page===page&&x.para===idx);
+  const paraCards=(S.cards||[]).filter(x=>x.tema===t.id&&x.page===page&&x.para===idx);
+  return `<p${cls?` class="${cls}"`:""} id="para-${page}-${idx}" data-para="${idx}" style="scroll-margin-top:96px"
+    title="Clic: amarillo · otro clic: rojo · otro: quitar"
+    onclick="cycleParaMark(event,'${t.id}',${page},${idx})">${body}<span class="para-actions">
+    <button class="para-note-btn ${annos.length?"has":""}"
+    title="${annos.length?annos.length+" anotación(es) en este párrafo":"Añadir una anotación a este párrafo"}"
+    onclick="event.stopPropagation();addAnnotation('${t.id}',${page},${idx})">✎</button>
+    <button class="para-note-btn ${paraCards.length?"has":""}"
+    title="${paraCards.length?paraCards.length+" tarjeta(s) desde este párrafo":"Crear una tarjeta desde este párrafo"}"
+    onclick="event.stopPropagation();addCardFromPara('${t.id}',${page},${idx})">🃏</button></span></p>`
+    +(paraCards.length?`<button class="para-card-chip" onclick="go('tarjetas')">🃏 ${paraCards.length} tarjeta${paraCards.length>1?"s":""} creada${paraCards.length>1?"s":""} desde este párrafo · ir a Tarjetas</button>`:"")
+    +annos.map(x=>`<div class="anno" onclick="editAnnotation('${x.id}')" title="Pulsa para editar o eliminar">
+      <span class="anno-k">✎ Mi anotación · página ${x.page}</span>${esc(x.text)}</div>`).join("");
 }
 function lecturaHtml(t){
   const pages=t.content.map(([p])=>p);
@@ -427,7 +496,7 @@ function lecturaHtml(t){
   let body="";
   if(view.allPages){
     body=t.content.map(([page,paras])=>
-      `<div style="display:flex;align-items:center;gap:12px;margin:30px 0 16px;color:var(--muted);font-family:Helvetica,Arial,sans-serif;font-size:11px;font-weight:800;letter-spacing:.12em">
+      `<div class="pagemark" id="pg-${page}" data-page="${page}" style="display:flex;align-items:center;gap:12px;margin:34px 0 16px;color:var(--muted);font-family:Helvetica,Arial,sans-serif;font-size:11px;font-weight:800;letter-spacing:.12em;scroll-margin-top:84px">
        <span style="flex:1;height:1px;background:var(--line)"></span>PÁGINA ${page} DEL PDF<span style="flex:1;height:1px;background:var(--line)"></span></div>`
       +paras.map((p,i)=>paraHtml(t,page,i,p)).join("")).join("");
   }else{
@@ -439,9 +508,9 @@ function lecturaHtml(t){
     <div>
       <div class="pagenav">
         <button class="btn small" ${prev?"":'disabled'} onclick="gotoPage(${prev||view.page})">← Página anterior</button>
-        <span class="where">${view.allPages?"Todo el tema":`Página ${view.page} de ${t.pages} del PDF`} · ${pagesReadOf(t.id)} leídas</span>
+        <span class="where">${view.allPages?`Tema completo · ${t.pages} páginas`:`Página ${view.page} de ${t.pages} del PDF`} · ${pagesReadOf(t.id)} leídas</span>
         <span>
-          <button class="btn small" onclick="view.allPages=!view.allPages;renderTema()">${view.allPages?"Leer por páginas":"Ver todo el tema"}</button>
+          <button class="btn small" onclick="view.allPages=!view.allPages;view.fresh=true;renderTema()">${view.allPages?"Leer por páginas":"Ver todo el tema"}</button>
           <button class="btn small" ${next?"":'disabled'} onclick="gotoPage(${next||view.page})">Página siguiente →</button>
         </span>
       </div>
@@ -456,24 +525,18 @@ function lecturaHtml(t){
     </div>
     <aside class="tools">
       <div class="tool">
-        <h4>🖍 Subrayados</h4>
-        <p>Elige un color y selecciona texto del tema. Con el modo automático, cada selección se subraya al instante.</p>
-        <div class="swatches">${COLORS.map(c=>
-          `<button class="swatch ${tool.color===c?"on":""}" style="background:var(--hl-${c})" title="${c}" onclick="tool.color='${c}';renderTema()"></button>`).join("")}</div>
-        <div class="switchrow">Subrayado automático
-          <button class="switch ${tool.auto?"on":""}" onclick="tool.auto=!tool.auto;renderTema()" aria-label="Activar subrayado automático"><i></i></button></div>
-        <button class="btn small" style="width:100%" onclick="highlightSelection()">Subrayar selección</button>
-        <button class="btn small primary" style="width:100%;margin-top:8px" onclick="cardFromSelection()">🃏 Crear tarjeta con selección</button>
-        ${myHls.length?`<div style="margin-top:14px"><h4>En este tema (${myHls.length})</h4>${
-          myHls.slice(-8).reverse().map(x=>`<div class="hl-item"><button onclick="removeHighlight('${x.id}')" title="Eliminar">✕</button>
-            <mark class="hl hl-${x.color}">${esc(x.text.slice(0,90))}${x.text.length>90?"…":""}</mark>
-            <div style="color:var(--muted);font-size:12px">Página ${x.page}</div></div>`).join("")}</div>`:""}
-      </div>
-      <div class="tool">
-        <h4>📝 Mis notas</h4>
-        <p>Se guardan automáticamente, solo para este tema.</p>
-        <textarea class="notes" placeholder="Esquemas propios, dudas, trucos de memoria…"
-          oninput="S.notes['${t.id}']=this.value;save()">${esc(S.notes[t.id]||"")}</textarea>
+        <h4>✎ Anotaciones (${(S.annotations||[]).filter(x=>x.tema===t.id).length})</h4>
+        <p>Pasa el ratón sobre cualquier párrafo: <b>✎</b> para anotar justo ahí y <b>🃏</b> para crear una tarjeta desde ese párrafo. Si seleccionas un fragmento concreto, aparecerá una barra flotante para anotarlo o convertirlo en tarjeta. Y recuerda: clic en el párrafo = amarillo pastel, otro = rojo pastel, otro = quitar.</p>
+        ${(S.annotations||[]).filter(x=>x.tema===t.id).map(x=>`
+          <div class="anno-item" onclick="jumpToPara('${t.id}',${x.page},${x.para})">
+            ${esc(x.text.slice(0,110))}${x.text.length>110?"…":""}
+            <small>Página ${x.page} · pulsa para ir al párrafo</small></div>`).join("")
+          ||`<p style="margin:0">Aún no hay anotaciones en este tema.</p>`}
+        <details style="margin-top:14px">
+          <summary style="cursor:pointer;font-weight:800;font-size:13.5px;color:var(--muted)">Nota general del tema</summary>
+          <textarea class="notes" style="margin-top:10px" placeholder="Esquemas propios, dudas generales, trucos de memoria…"
+            oninput="S.notes['${t.id}']=this.value;save()">${esc(S.notes[t.id]||"")}</textarea>
+        </details>
       </div>
       <div class="tool">
         <h4>🗂 Apartados</h4>
@@ -486,7 +549,11 @@ function lecturaHtml(t){
     </aside>
   </div>`;
 }
-function gotoPage(page){view.page=page;view.allPages=false;renderTema();window.scrollTo(0,0);}
+function gotoPage(page){
+  view.page=page;
+  if(view.allPages){view.scrollToPage=page;renderTema();}
+  else{view.fresh=true;renderTema();window.scrollTo(0,0);}
+}
 
 /* selección de texto: subrayar / crear tarjeta */
 function currentSelection(){
@@ -511,7 +578,7 @@ function onSelection(){
   if(view.name!=="tema"||view.tab!=="lectura")return;
   const s=currentSelection();
   if(s)tool.selection=s;
-  if(s&&tool.auto)applyHighlight(s);
+  if(s)showSelToolbar();
 }
 function applyHighlight(s){
   if(S.highlights.some(x=>x.tema===s.tema&&x.page===s.page&&x.para===s.para&&x.occ===s.occ&&x.text===s.text)){
@@ -534,25 +601,17 @@ function removeHighlight(id){
 function cardFromSelection(){
   const s=currentSelection()||tool.selection;
   if(!s){toast("Selecciona primero el fragmento que será la respuesta de la tarjeta.");return;}
-  const t=temaById(s.tema);
-  openModal(`<h3>🃏 Nueva tarjeta</h3>
-    <p class="sub">La respuesta será el fragmento literal que has seleccionado, sin tocar ni una coma. Escribe tú la pregunta.</p>
-    <label style="font-weight:800;font-size:13px">PREGUNTA</label>
-    <input type="text" id="cardQ" placeholder="Ej.: ¿Cuál es el plazo para…?">
-    <label style="font-weight:800;font-size:13px">RESPUESTA (fragmento literal · Tema ${t.n}, página ${s.page})</label>
-    <div class="qfrag" style="margin:8px 0 16px;font-size:16.5px">${esc(s.text)}</div>
-    <button class="btn primary" onclick="saveCardFromModal('${s.tema}',${s.page})">Guardar tarjeta</button>
-    <button class="btn" onclick="closeModal()">Cancelar</button>`);
   tool.pendingCard=s;
-  setTimeout(()=>{const el=$("#cardQ");if(el)el.focus();},50);
+  cardModal();
 }
 function saveCardFromModal(temaId,page){
   const q=$("#cardQ").value.trim();
   if(!q){toast("Escribe la pregunta de la tarjeta.");return;}
-  S.cards.push({id:uid(),q,a:tool.pendingCard.text,tema:temaId,page,
+  S.cards.push({id:uid(),q,a:tool.pendingCard.text,tema:temaId,page,para:tool.pendingCard.para,
     created:today(),next:today(),interval:0,reviews:0,lastGrade:null});
   logActivity(`Tarjeta creada desde el Tema ${temaById(temaId).n}.`);
   save(); closeModal(); renderNav();
+  if(view.name==="tema")renderTema();
   toast("🃏 Tarjeta guardada. La repasas hoy en la sección Tarjetas.");
 }
 
@@ -585,7 +644,7 @@ function startTemaTest(id){
   const t=temaById(id);
   const qs=QUESTIONS[id].slice(0,10).map(q=>({...q,tema:id}));
   T={title:`Test del Tema ${t.n} · ${t.short}`,label:`Tema ${t.n}`,tema:id,qs,answers:Array(qs.length).fill(null),i:0,finished:false};
-  view={name:"tests",tema:null,tab:"lectura",page:1,allPages:false};
+  view={name:"tests",tema:null,tab:"lectura",page:1,allPages:true,fresh:true,scrollToPage:null};
   render(); window.scrollTo(0,0);
 }
 function renderTests(){
@@ -646,7 +705,7 @@ function renderTestRunner(){
   const q=T.qs[T.i], t=temaById(q.tema);
   const answered=T.answers.filter(a=>a!==null).length;
   $("#app").innerHTML=`
-  <button class="btn small" onclick="if(confirm('¿Salir del test? Se perderán las respuestas.')){T=null;renderTests();}">← Salir del test</button>
+  <button class="btn small" onclick="askConfirm('¿Salir del test? Se perderán las respuestas.','Salir del test',()=>{T=null;renderTests();})">← Salir del test</button>
   <h1 class="serif" style="font-size:32px;margin:16px 0 4px">${esc(T.title)}</h1>
   <p class="sub">Pregunta ${T.i+1} de ${T.qs.length} · ${answered} respondidas · ${T.qs.length-answered} pendientes</p>
   <div class="bar" style="margin-bottom:18px"><i style="width:${answered/T.qs.length*100}%"></i></div>
@@ -671,7 +730,10 @@ function renderTestRunner(){
 function answerQ(i){T.answers[T.i]=i;renderTests();}
 function finishTest(){
   const unanswered=T.answers.filter(a=>a===null).length;
-  if(unanswered&&!confirm(`Te quedan ${unanswered} preguntas sin responder y contarán como fallos. ¿Finalizar igualmente?`))return;
+  if(unanswered){askConfirm(`Te quedan ${unanswered} preguntas sin responder y contarán como fallos. ¿Finalizar igualmente?`,'Finalizar y corregir',doFinishTest);return;}
+  doFinishTest();
+}
+function doFinishTest(){
   T.finished=true;
   const ok=T.qs.filter((q,i)=>T.answers[i]===q.correct).length;
   S.tests.unshift({date:today(),label:T.label,tema:T.tema,total:T.qs.length,ok});
@@ -745,7 +807,7 @@ function startReview(){
   const due=cardsDue();
   if(!due.length){toast("No hay tarjetas pendientes para hoy.");return;}
   review={queue:shuffle(due.map(c=>c.id)),i:0,shown:false,done:0};
-  view={name:"tarjetas",tema:null,tab:"lectura",page:1,allPages:false};
+  view={name:"tarjetas",tema:null,tab:"lectura",page:1,allPages:true,fresh:true,scrollToPage:null};
   render(); window.scrollTo(0,0);
 }
 function renderReview(){
@@ -801,14 +863,15 @@ function saveEditCard(id){
   c.q=q;c.a=a;save();closeModal();render();toast("Tarjeta actualizada.");
 }
 function deleteCard(id){
-  if(!confirm("¿Eliminar esta tarjeta? No se puede deshacer."))return;
-  S.cards=S.cards.filter(x=>x.id!==id);save();render();toast("Tarjeta eliminada.");
+  askConfirm("¿Eliminar esta tarjeta? No se puede deshacer.","Eliminar tarjeta",()=>{
+    S.cards=S.cards.filter(x=>x.id!==id);save();render();toast("Tarjeta eliminada.");
+  });
 }
 
 /* ================= búsqueda ================= */
 function doSearch(q){
   q=q.trim(); if(q.length<3)return;
-  view={name:"search",tema:null,tab:"lectura",page:1,allPages:false,query:q};
+  view={name:"search",tema:null,tab:"lectura",page:1,allPages:true,fresh:true,scrollToPage:null,query:q};
   render(); window.scrollTo(0,0);
 }
 function renderSearch(){
@@ -852,9 +915,10 @@ function importData(input){
     try{
       const data=JSON.parse(txt);
       if(!data||typeof data!=="object"||!("cards" in data))throw new Error("formato");
-      if(!confirm("Importar sustituirá tus datos actuales de Coppoo en este navegador. ¿Continuar?"))return;
-      S=Object.assign(blankState(),data);save();render();
-      toast("Datos importados correctamente.");
+      askConfirm("Importar sustituirá tus datos actuales de Coppoo en este navegador. ¿Continuar?","Importar datos",()=>{
+        S=Object.assign(blankState(),data);save();render();
+        toast("Datos importados correctamente.");
+      });
     }catch(e){toast("Ese archivo no es una copia válida de Coppoo.");}
   });
 }
@@ -1001,8 +1065,14 @@ function generatePlan(){
   if(!days.size){toast("Elige al menos un día de estudio.");return;}
   const items=planItems(pages,$("#planTests").checked);
   const manual=planEvents().filter(e=>!e.generated);
-  if(planEvents().some(e=>e.generated)&&
-     !confirm("Ya tienes un plan automático. Al generar uno nuevo se sustituirán sus sesiones (las creadas a mano se conservan). ¿Continuar?"))return;
+  if(planEvents().some(e=>e.generated)){
+    askConfirm("Ya tienes un plan automático. Al generar uno nuevo se sustituirán sus sesiones (las creadas a mano se conservan). ¿Continuar?",
+      "Generar el nuevo plan",()=>doGeneratePlan(startIso,pages,perDay,time,days,manual,items));
+    return;
+  }
+  doGeneratePlan(startIso,pages,perDay,time,days,manual,items);
+}
+function doGeneratePlan(startIso,pages,perDay,time,days,manual,items){
   const generated=[];
   let d=dateOf(startIso), i=0, guard=0;
   while(i<items.length&&guard++<3000){
@@ -1075,9 +1145,10 @@ function saveEvent(id){
   toast("📅 Sesión guardada para el "+fmtDate(date)+".");
 }
 function deleteEvent(id){
-  if(!confirm("¿Eliminar esta sesión del calendario?"))return;
-  S.planEvents=planEvents().filter(x=>x.id!==id);
-  save(); closeModal(); render(); toast("Sesión eliminada.");
+  askConfirm("¿Eliminar esta sesión del calendario?","Eliminar sesión",()=>{
+    S.planEvents=planEvents().filter(x=>x.id!==id);
+    save(); render(); toast("Sesión eliminada.");
+  });
 }
 function completeEvent(id){
   const e=planEvents().find(x=>x.id===id); if(!e)return;
@@ -1158,8 +1229,9 @@ function syncSaveConfig(){
   toast("Configuración guardada. Ahora entra con tu correo.");
 }
 function syncDisconnect(){
-  if(!confirm("¿Quitar la configuración de sincronización de este dispositivo? Tu progreso local no se borra."))return;
-  syncCfg={}; saveSyncCfg(); render();
+  askConfirm("¿Quitar la configuración de sincronización de este dispositivo? Tu progreso local no se borra.","Quitar configuración",()=>{
+    syncCfg={}; saveSyncCfg(); render();
+  });
 }
 async function syncSendMagicLink(){
   const email=$("#syncEmail").value.trim();
@@ -1197,11 +1269,13 @@ function mergeStates(local,remote){
   const unionById=(a,b)=>{const m=new Map();[...(b||[]),...(a||[])].forEach(x=>m.set(x.id,x));return [...m.values()];};
   out.cards=unionById(local.cards,remote.cards);
   out.highlights=unionById(local.highlights,remote.highlights);
+  out.annotations=unionById(local.annotations,remote.annotations);
   out.planEvents=unionById(local.planEvents,remote.planEvents).map(e=>{
     const other=[...(local.planEvents||[]),...(remote.planEvents||[])].find(x=>x.id===e.id&&x.done);
     return other?{...e,done:true}:e;
   });
   out.notes=Object.assign({},remote.notes,local.notes);
+  out.paraMarks=Object.assign({},remote.paraMarks,local.paraMarks);
   out.status=Object.assign({},remote.status,local.status);
   out.pagesRead={};
   new Set([...Object.keys(remote.pagesRead||{}),...Object.keys(local.pagesRead||{})]).forEach(k=>{
@@ -1280,6 +1354,141 @@ function initSync(){
 /* arranque (al final: todas las secciones ya están definidas) */
 render();
 initSync();
+
+/* resaltado de párrafo completo: clic = amarillo pastel, 2º = rojo pastel, 3º = quitar */
+function cycleParaMark(ev,temaId,page,idx){
+  if(ev.target.closest("mark.hl,a,button"))return;          // eso es subrayado de selección / enlace
+  if(window.getSelection&&String(window.getSelection()).trim().length>2)return; // está seleccionando texto
+  S.paraMarks=S.paraMarks||{};
+  const key=temaId+"|"+page+"|"+idx;
+  const cur=S.paraMarks[key];
+  const next=cur===undefined?"amarillo":cur==="amarillo"?"rojo":null;
+  if(next)S.paraMarks[key]=next; else delete S.paraMarks[key];
+  const el=ev.currentTarget;
+  el.classList.remove("para-amarillo","para-rojo");
+  if(next)el.classList.add("para-"+next);
+  save();
+}
+
+/* ================= anotaciones ancladas al párrafo ================= */
+let pendingAnnotation=null;
+function paraTextOf(temaId,page,idx){
+  const t=temaById(temaId);
+  const paras=(t.content.find(([p])=>p===page)||[0,[]])[1];
+  return (paras[idx]||"").replace(/^[•·\-–—]\s*/,"");
+}
+function addAnnotation(temaId,page,idx,quote){
+  pendingAnnotation={id:null,tema:temaId,page,para:idx,
+    quote:quote||paraTextOf(temaId,page,idx)};
+  annotationModal("");
+}
+function annotationFromSelection(){
+  const s=currentSelection()||tool.selection;
+  if(!s){toast("Selecciona primero el fragmento que quieres anotar.");return;}
+  addAnnotation(s.tema,s.page,s.para,s.text);
+}
+function editAnnotation(id){
+  const x=(S.annotations||[]).find(a=>a.id===id); if(!x)return;
+  pendingAnnotation={...x};
+  annotationModal(x.text,true);
+}
+function annotationModal(text,isEdit){
+  const p=pendingAnnotation, t=temaById(p.tema);
+  openModal(`<h3>✎ ${isEdit?"Editar anotación":"Nueva anotación"}</h3>
+    <p class="sub">Tema ${t.n} · ${esc(t.short)} · página ${p.page} del PDF. La nota quedará anclada a este párrafo:</p>
+    <div class="qfrag" style="font-size:15.5px;margin:10px 0 16px">«${esc(p.quote.slice(0,340))}${p.quote.length>340?"…":""}»</div>
+    <label style="font-weight:800;font-size:13px">TU ANOTACIÓN</label>
+    <textarea id="annoText" rows="4" placeholder="Tu explicación con tus palabras, la duda, el truco para recordarlo, la relación con otro tema…">${esc(text)}</textarea>
+    <div style="display:flex;gap:9px;flex-wrap:wrap">
+      <button class="btn primary" onclick="saveAnnotation()">Guardar anotación</button>
+      ${isEdit?`<button class="btn" onclick="deleteAnnotation('${p.id}')">Eliminar</button>`:""}
+      <button class="btn" onclick="closeModal()">Cancelar</button>
+    </div>`);
+  setTimeout(()=>{const el=$("#annoText");if(el)el.focus();},50);
+}
+function saveAnnotation(){
+  const text=$("#annoText").value.trim();
+  if(!text){toast("Escribe tu anotación antes de guardar.");return;}
+  S.annotations=S.annotations||[];
+  if(pendingAnnotation.id){
+    const x=S.annotations.find(a=>a.id===pendingAnnotation.id);
+    if(x){x.text=text;x.updated=today();}
+  }else{
+    S.annotations.push({id:uid(),tema:pendingAnnotation.tema,page:pendingAnnotation.page,
+      para:pendingAnnotation.para,quote:pendingAnnotation.quote,text,
+      created:today(),updated:today()});
+    logActivity(`Anotación añadida en el Tema ${temaById(pendingAnnotation.tema).n}, página ${pendingAnnotation.page}.`);
+  }
+  save(); closeModal();
+  if(view.name==="tema")renderTema();
+  toast("✎ Anotación guardada en su párrafo.");
+}
+function deleteAnnotation(id){
+  askConfirm("¿Eliminar esta anotación? No se puede deshacer.","Eliminar anotación",()=>{
+    S.annotations=(S.annotations||[]).filter(a=>a.id!==id);
+    save();
+    if(view.name==="tema")renderTema();
+    toast("Anotación eliminada.");
+  });
+}
+function jumpToPara(temaId,page,idx){
+  view={name:"tema",tema:temaId,tab:"lectura",page,allPages:true,fresh:false,
+        scrollToPage:null,scrollToPara:`para-${page}-${idx}`};
+  S.lastTema=temaId; S.lastPage=page; save();
+  render();
+}
+
+/* confirmación propia (el confirm() del navegador puede estar bloqueado en paneles) */
+let pendingConfirmFn=null;
+function askConfirm(msg,label,fn){
+  pendingConfirmFn=fn;
+  openModal(`<h3>¿Seguro?</h3><p class="sub" style="font-size:16px">${esc(msg)}</p>
+    <div style="display:flex;gap:9px;flex-wrap:wrap;margin-top:18px">
+      <button class="btn primary" onclick="runPendingConfirm()">${esc(label)}</button>
+      <button class="btn" onclick="pendingConfirmFn=null;closeModal()">Cancelar</button>
+    </div>`);
+}
+function runPendingConfirm(){
+  const fn=pendingConfirmFn; pendingConfirmFn=null; closeModal();
+  if(fn)fn();
+}
+
+/* tarjetas integradas en la lectura, como las anotaciones */
+function addCardFromPara(temaId,page,idx){
+  tool.pendingCard={tema:temaId,page,para:idx,text:paraTextOf(temaId,page,idx)};
+  cardModal();
+}
+function cardModal(){
+  const s=tool.pendingCard, t=temaById(s.tema);
+  openModal(`<h3>🃏 Nueva tarjeta</h3>
+    <p class="sub">La respuesta será este fragmento literal del Tema ${t.n}, página ${s.page}, sin tocar ni una coma. Escribe tú la pregunta.</p>
+    <label style="font-weight:800;font-size:13px">PREGUNTA</label>
+    <input type="text" id="cardQ" placeholder="Ej.: ¿Cuál es el plazo para…?">
+    <label style="font-weight:800;font-size:13px">RESPUESTA (fragmento literal)</label>
+    <div class="qfrag" style="margin:8px 0 16px;font-size:16.5px">${esc(s.text)}</div>
+    <button class="btn primary" onclick="saveCardFromModal('${s.tema}',${s.page})">Guardar tarjeta</button>
+    <button class="btn" onclick="closeModal()">Cancelar</button>`);
+  setTimeout(()=>{const el=$("#cardQ");if(el)el.focus();},50);
+}
+/* barra flotante al seleccionar texto: anotar o crear tarjeta */
+function showSelToolbar(){
+  hideSelToolbar();
+  const sel=window.getSelection();
+  if(!sel||sel.isCollapsed||!sel.rangeCount)return;
+  const rect=sel.getRangeAt(0).getBoundingClientRect();
+  const bar=document.createElement("div");
+  bar.className="sel-toolbar"; bar.id="selToolbar";
+  bar.innerHTML=`<button onclick="hideSelToolbar();annotationFromSelection()">✎ Nota</button>
+                 <button onclick="hideSelToolbar();cardFromSelection()">🃏 Tarjeta</button>`;
+  document.body.appendChild(bar);
+  const top=Math.max(74,rect.top-52), left=Math.min(innerWidth-230,Math.max(10,rect.left));
+  bar.style.top=top+"px"; bar.style.left=left+"px";
+}
+function hideSelToolbar(){const b=document.getElementById("selToolbar");if(b)b.remove();}
+document.addEventListener("mousedown",e=>{
+  if(!e.target.closest||!e.target.closest(".sel-toolbar"))hideSelToolbar();
+});
+document.addEventListener("scroll",hideSelToolbar,{passive:true});
 
 </script>
 </body>
