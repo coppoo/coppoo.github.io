@@ -288,7 +288,7 @@ function highlightSelection(color=highlightColor){
 }
 function chooseHighlightColor(color){
  highlightColor=color;
- document.querySelectorAll("[data-color]").forEach(b=>b.classList.toggle("primary",b.dataset.color===color));
+ document.querySelectorAll("button[data-color]").forEach(b=>b.classList.toggle("primary",b.dataset.color===color));
  const sel=window.getSelection();if(sel&&!sel.isCollapsed&&selectedPageBody(sel))highlightSelection(color);
  else $("#highlightStatus").textContent="Color seleccionado. Ahora selecciona el texto que quieras marcar.";
 }
