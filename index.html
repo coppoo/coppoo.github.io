@@ -1217,12 +1217,10 @@ function syncPanelHtml(){
     <p class="sub" style="margin:12px 0 0;font-size:13px">Son unos 5 minutos, una sola vez. Te guío paso a paso y te doy el código SQL para copiar y pegar.</p>`;
   }
   if(!syncLoggedIn()){
-    return `<p class="sub">Entra con Google o con un enlace mágico a tu correo, sin contraseñas. Usa el mismo correo en cada dispositivo para compartir el mismo progreso.</p>
-    <button class="btn primary" style="width:100%;justify-content:center" onclick="syncGoogleLogin()">Continuar con Google</button>
-    <div style="display:flex;align-items:center;gap:12px;margin:16px 0;color:var(--muted);font-size:13px"><span style="flex:1;border-top:1px solid var(--line)"></span>o con tu correo<span style="flex:1;border-top:1px solid var(--line)"></span></div>
+    return `<p class="sub">Entra con tu correo y te llegará un enlace mágico, sin contraseñas. Usa el mismo correo en cada dispositivo para compartir el mismo progreso.</p>
     <div style="display:flex;gap:9px;flex-wrap:wrap">
       <input type="email" id="syncEmail" placeholder="tu@correo.com" style="flex:1;min-width:200px;padding:11px 14px;border:1px solid var(--line);border-radius:12px;background:var(--paper)">
-      <button class="btn" onclick="syncSendMagicLink()">Enviarme el enlace</button>
+      <button class="btn primary" onclick="syncSendMagicLink()">Enviarme el enlace</button>
     </div>
     <button class="btn small" style="margin-top:12px" onclick="syncDisconnect()">Quitar configuración</button>`;
   }
@@ -1275,10 +1273,6 @@ function syncDisconnect(){
   askConfirm("¿Quitar la configuración de sincronización de este dispositivo? Tu progreso local no se borra.","Quitar configuración",()=>{
     syncCfg={disabled:true}; saveSyncCfg(); render();
   });
-}
-function syncGoogleLogin(){
-  const redirectTo=location.origin+location.pathname;
-  location.href=syncCfg.url+"/auth/v1/authorize?provider=google&redirect_to="+encodeURIComponent(redirectTo);
 }
 async function syncSendMagicLink(){
   const email=$("#syncEmail").value.trim();
@@ -1383,11 +1377,11 @@ async function syncNow(manual){
   }finally{syncBusy=false;}
 }
 function initSync(){
-  // vuelta de Google o del enlace mágico: Supabase deja la sesión (o el error) en el fragmento
+  // vuelta del enlace mágico: Supabase deja la sesión (o el error) en el fragmento
   if(location.hash.includes("error=")){
     const p=new URLSearchParams(location.hash.slice(1));
     history.replaceState(null,"",location.pathname+location.search);
-    setTimeout(()=>toast("No se pudo entrar con Google: "+(p.get("error_description")||p.get("error")||"error desconocido")),300);
+    setTimeout(()=>toast("No se pudo iniciar sesión: "+(p.get("error_description")||p.get("error")||"error desconocido")),300);
   }
   if(location.hash.includes("access_token=")){
     const p=new URLSearchParams(location.hash.slice(1));
