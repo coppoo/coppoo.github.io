@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Coppoo · Tu espacio de estudio AGE C2</title>
+<script>try{document.documentElement.dataset.theme=localStorage.getItem("coppoo-theme")||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");}catch(e){document.documentElement.dataset.theme="light";}</script>
 <meta name="description" content="Coppoo: plataforma personal de estudio para el Cuerpo General Auxiliar Administrativo de la AGE (C2). Temario íntegro, esquemas, tests y tarjetas.">
 <style>
 :root{
@@ -203,6 +204,44 @@ mark.search{background:var(--hl-amarillo);border-radius:3px;padding:0 2px}
 .anno-item small{color:var(--muted);display:block}
 @keyframes paraFlash{0%,55%{background:#ffe45e;box-shadow:0 0 0 3px #f2c94c}100%{background:transparent;box-shadow:none}}
 .reading p.para-flash{animation:paraFlash 2.6s ease-out 2}
+
+/* tema oscuro */
+:root{color-scheme:light}
+html[data-theme="dark"]{color-scheme:dark;
+ --paper:#171512;--paper2:#29241d;--card:#201d18;--ink:#f2eadc;--muted:#b8ad9b;--line:#3b352b;
+ --terra:#e07a52;--terra-soft:#4a2a20;--olive:#a9bd76;--olive-soft:#30391f;--gold:#e0b65a;
+ --shadow:0 10px 30px rgba(0,0,0,.32);
+ --hl-amarillo:#6b5a16;--hl-azul:#2d4a6b;--hl-rosa:#6b354d;--hl-verde:#35543a;--hl-morado:#4b3d6b;--hl-naranja:#6b4726;
+}
+.theme-toggle{flex:none;width:42px;height:42px;border-radius:50%;border:1px solid var(--line);
+ background:var(--card);color:var(--ink);font-size:19px;line-height:1;display:flex;align-items:center;justify-content:center}
+.theme-toggle:hover{border-color:var(--terra)}
+html[data-theme="dark"] header{background:rgba(23,21,18,.92)}
+html[data-theme="dark"] .banner{background:radial-gradient(600px 300px at 88% -10%,rgba(255,190,110,.32),transparent 60%),
+ radial-gradient(500px 320px at -5% 115%,rgba(140,170,90,.34),transparent 60%),
+ linear-gradient(120deg,#5f2817,#8f3a1d 55%,#a6532a)}
+html[data-theme="dark"] .chip.terra{color:#ffb59b}
+html[data-theme="dark"] .chip.olive{color:#cfe0a4}
+html[data-theme="dark"] .reading p:hover{background:#2a251e}
+html[data-theme="dark"] .reading p.para-amarillo{background:#554713}
+html[data-theme="dark"] .reading p.para-amarillo:hover{background:#66561a}
+html[data-theme="dark"] .reading p.para-rojo{background:#5a2b26}
+html[data-theme="dark"] .reading p.para-rojo:hover{background:#6a342d}
+html[data-theme="dark"] .switch i{background:#f2eadc}
+html[data-theme="dark"] .tema-figure button{background:#eee7da;box-shadow:0 8px 24px rgba(0,0,0,.34)}
+html[data-theme="dark"] .tree .lvl2{color:#d8cdbb}
+html[data-theme="dark"] .opt.bad{border-color:#e07a72;background:#4a2320}
+html[data-theme="dark"] .qnav button.done{color:#cfe0a4;border-color:#55663a}
+html[data-theme="dark"] .just b{color:#cfe0a4}
+html[data-theme="dark"] .cal-ev.test{background:#37304f}
+html[data-theme="dark"] .cal-ev.tarjetas{background:#4d3d1c}
+html[data-theme="dark"] .para-card-chip{color:#cfe0a4;border-color:#55663a}
+html[data-theme="dark"] .sel-toolbar button:hover{background:rgba(0,0,0,.08)}
+html[data-theme="dark"] .anno{background:#332b18;border-color:#6b5830;color:#f0dfb2}
+html[data-theme="dark"] .modal-bg{background:rgba(0,0,0,.66)}
+html[data-theme="dark"] .reading p.para-flash{animation-name:paraFlashDark}
+@keyframes paraFlashDark{0%,55%{background:#7a6414;box-shadow:0 0 0 3px #c9a227}100%{background:transparent;box-shadow:none}}
+::placeholder{color:var(--muted);opacity:.85}
 @media(max-width:960px){.tema-layout{grid-template-columns:1fr}.tools{position:static}.two{grid-template-columns:1fr}}
 @media(max-width:760px){
  .header-in{flex-wrap:wrap;height:auto;padding:12px 0;gap:10px}
@@ -221,6 +260,7 @@ mark.search{background:var(--hl-amarillo);border-radius:3px;padding:0 2px}
   </button>
   <nav class="main" id="mainNav"></nav>
   <div class="searchbox"><input id="globalSearch" type="search" placeholder="Buscar en el temario…" autocomplete="off"></div>
+  <button class="theme-toggle" id="themeToggle" type="button" onclick="toggleTheme()" aria-label="Activar tema oscuro" title="Tema oscuro">🌙</button>
 </div></header>
 <main><div class="wrap" id="app"></div></main>
 <footer><div class="wrap">
@@ -254,6 +294,21 @@ function loadState(){
   return s;
 }
 function save(){S.updatedAt=Date.now();try{localStorage.setItem(LS,JSON.stringify(S));}catch(e){toast("No se ha podido guardar: almacenamiento lleno.");} if(typeof scheduleSync==="function")scheduleSync();}
+function updateThemeButton(){
+  const dark=document.documentElement.dataset.theme==="dark";
+  const b=document.getElementById("themeToggle");
+  if(!b)return;
+  b.textContent=dark?"☀️":"🌙";
+  b.title=dark?"Tema claro":"Tema oscuro";
+  b.setAttribute("aria-label",dark?"Activar tema claro":"Activar tema oscuro");
+}
+function toggleTheme(){
+  const next=document.documentElement.dataset.theme==="dark"?"light":"dark";
+  document.documentElement.dataset.theme=next;
+  try{localStorage.setItem("coppoo-theme",next);}catch(e){}
+  updateThemeButton();
+}
+updateThemeButton();
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const norm=s=>s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
