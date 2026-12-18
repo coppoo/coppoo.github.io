@@ -338,8 +338,94 @@ function renderNav(){
   $("#mainNav").innerHTML=NAV.map(([k,label])=>
     `<button class="${active===k?"on":""}" onclick="go('${k}')">${label}${k==="tarjetas"&&cardsDue().length?` (${cardsDue().length})`:""}</button>`).join("");
 }
+
+/* Rutas en el fragmento (#/tema/org-01/lectura?pagina=5): al refrescar se
+   conserva la pantalla actual y Atrás/Adelante recorren el historial interno. */
+let routingReady=false, applyingRoute=false, lastRoute="";
+function isAuthHash(){return location.hash.includes("access_token=")||location.hash.includes("error=");}
+function routeForView(v){
+  v=v||view;
+  if(v.name==="tema"&&v.tema){
+    const q=new URLSearchParams();
+    if(v.tab==="lectura"){
+      q.set("pagina",String(v.page||1));
+      q.set("vista",v.allPages?"completa":"paginas");
+      if(v.para!==null&&v.para!==undefined)q.set("para",String(v.para));
+    }
+    const qs=q.toString();
+    return `#/tema/${encodeURIComponent(v.tema)}/${v.tab||"lectura"}${qs?"?"+qs:""}`;
+  }
+  if(v.name==="search")return `#/buscar?q=${encodeURIComponent(v.query||"")}`;
+  if(v.name==="calendario"&&typeof calCursor!=="undefined"&&calCursor)
+    return `#/calendario?mes=${calCursor.y}-${String(calCursor.m+1).padStart(2,"0")}`;
+  return "#/"+(v.name||"inicio");
+}
+function syncRoute(replace){
+  if(!routingReady||applyingRoute||isAuthHash())return;
+  const route=routeForView();
+  if(location.hash===route){lastRoute=route;return;}
+  // Al teclear en el buscador se actualiza la misma entrada, sin llenar el historial.
+  const useReplace=replace||(view.name==="search"&&lastRoute.startsWith("#/buscar"));
+  try{history[useReplace?"replaceState":"pushState"]({coppoo:true},"",route);}catch(e){}
+  lastRoute=route;
+}
+function parseRoute(hash){
+  const raw=(hash||"").replace(/^#\/?/,"");
+  const [path,qs=""]=raw.split("?");
+  const parts=path.split("/").filter(Boolean).map(decodeURIComponent);
+  const q=new URLSearchParams(qs);
+  const base={name:"inicio",tema:null,tab:"lectura",page:1,allPages:true,fresh:true,scrollToPage:null,para:null};
+  if(!parts.length||parts[0]==="inicio")return base;
+  if(["temario","esquemas","tests","tarjetas"].includes(parts[0]))return {...base,name:parts[0]};
+  if(parts[0]==="calendario"){
+    const m=/^(\d{4})-(\d{2})$/.exec(q.get("mes")||"");
+    if(m)calCursor={y:parseInt(m[1]),m:Math.min(11,Math.max(0,parseInt(m[2])-1))};
+    return {...base,name:"calendario"};
+  }
+  if(parts[0]==="buscar")return {...base,name:"search",query:q.get("q")||""};
+  if(parts[0]==="tema"&&temaById(parts[1])){
+    const t=temaById(parts[1]);
+    const tab=["lectura","esquema","test"].includes(parts[2])?parts[2]:"lectura";
+    const page=Math.min(t.pages,Math.max(1,parseInt(q.get("pagina"))||1));
+    const para=q.has("para")?Math.max(0,parseInt(q.get("para"))||0):null;
+    return {...base,name:"tema",tema:t.id,tab,page,para,
+      allPages:q.get("vista")!=="paginas",
+      scrollToPage:(tab==="lectura"&&page>1&&para===null)?page:null,
+      scrollToPara:(tab==="lectura"&&para!==null)?`para-${page}-${para}`:null};
+  }
+  return base;
+}
+function applyRouteFromHash(){
+  if(isAuthHash())return;
+  const route=location.hash||"#/inicio";
+  if(route===lastRoute&&routingReady)return;
+  applyingRoute=true;
+  try{
+    view=parseRoute(route);
+    T=null; review=null; if(typeof stopTestTimer==="function")stopTestTimer();
+    const search=$("#globalSearch");
+    if(search)search.value=view.name==="search"?(view.query||""):"";
+    render();
+    if(!(view.name==="tema"&&(view.scrollToPara||view.scrollToPage)))window.scrollTo(0,0);
+  }finally{applyingRoute=false;}
+  lastRoute=routeForView();
+  if(location.hash!==lastRoute)syncRoute(true);
+}
+function initRouting(){
+  routingReady=true;
+  if(isAuthHash()){lastRoute=routeForView();return;}
+  applyingRoute=true;
+  try{view=parseRoute(location.hash);}finally{applyingRoute=false;}
+  lastRoute=routeForView();
+  if(location.hash!==lastRoute){
+    try{history.replaceState({coppoo:true},"",lastRoute);}catch(e){}
+  }
+  window.addEventListener("hashchange",applyRouteFromHash);
+  window.addEventListener("popstate",applyRouteFromHash);
+}
 function go(name){view={name,tema:null,tab:"lectura",page:1,allPages:true,fresh:true,scrollToPage:null};render();window.scrollTo(0,0);}
 function render(){
+  syncRoute();
   renderNav();
   ({inicio:renderInicio,temario:renderTemario,esquemas:renderEsquemas,tests:renderTests,
     tarjetas:renderTarjetas,calendario:renderCalendario,tema:renderTema,search:renderSearch}[view.name]||renderInicio)();
@@ -432,11 +518,11 @@ function renderTemario(){
 }
 function openTema(id,page,tab){
   view={name:"tema",tema:id,tab:tab||"lectura",page:page||1,allPages:true,fresh:true,
-        scrollToPage:(page&&page>1)?page:null};
+        scrollToPage:(page&&page>1)?page:null,para:null};
   S.lastTema=id; S.lastPage=view.page; save();
   render(); window.scrollTo(0,0);
 }
-function setTemaTab(tab){view.tab=tab;view.fresh=true;render();window.scrollTo(0,0);}
+function setTemaTab(tab){view.tab=tab;view.para=null;view.fresh=true;render();window.scrollTo(0,0);}
 function setStatus(id,st){
   S.status[id]=st;
   if(st==="estudiado")logActivity(`Tema ${temaById(id).n} (${temaById(id).short}) marcado como estudiado.`);
@@ -456,6 +542,9 @@ function markPageRead(id,page){
     save();
   }
   S.lastTema=id; S.lastPage=page; save();
+  if(view.name==="tema"&&view.tema===id&&view.tab==="lectura"&&view.allPages&&view.page!==page){
+    view.page=page; view.para=null; syncRoute(true);
+  }
 }
 function headingsOf(t){
   const heads=[];
@@ -466,6 +555,7 @@ function headingsOf(t){
   return heads;
 }
 function renderTema(){
+  syncRoute();
   const t=temaById(view.tema), st=statusOf(t.id);
   const keepY=window.scrollY||0;
   let h=`<button class="btn small" onclick="go('temario')">← Temario</button>
@@ -508,7 +598,7 @@ function renderTema(){
 let pageObserver=null;
 function observePages(t){
   // marca como leída cada página cuando entra en pantalla al hacer scroll
-  if(typeof IntersectionObserver==="undefined"){markPageRead(t.id,1);return;}
+  if(typeof IntersectionObserver==="undefined"){markPageRead(t.id,view.page||1);return;}
   if(pageObserver)pageObserver.disconnect();
   pageObserver=new IntersectionObserver(entries=>{
     entries.forEach(en=>{
@@ -653,7 +743,7 @@ function lecturaHtml(t){
   </div>`;
 }
 function gotoPage(page){
-  view.page=page;
+  view.page=page; view.para=null;
   if(view.allPages){view.scrollToPage=page;renderTema();}
   else{view.fresh=true;renderTema();window.scrollTo(0,0);}
 }
@@ -751,6 +841,7 @@ function startTemaTest(id){
   render(); window.scrollTo(0,0);
 }
 function renderTests(){
+  syncRoute();
   if(T)return renderTestRunner();
   const poolMax=customSel.size*15;
   $("#app").innerHTML=`<h1 class="serif" style="font-size:40px;margin:4px 0 8px">Tests</h1>
@@ -894,6 +985,7 @@ function renderTestResults(){
 
 /* ================= tarjetas ================= */
 function renderTarjetas(){
+  syncRoute();
   if(review)return renderReview();
   const due=cardsDue(), mastered=cardsMastered();
   $("#app").innerHTML=`<h1 class="serif" style="font-size:40px;margin:4px 0 8px">Tarjetas</h1>
@@ -1073,6 +1165,7 @@ function nextSessionHtml(){
 function renderCalendario(){
   const now=new Date();
   if(!calCursor)calCursor={y:now.getFullYear(),m:now.getMonth()};
+  syncRoute();
   const first=new Date(calCursor.y,calCursor.m,1);
   const startOffset=(first.getDay()+6)%7; // lunes = 0
   const gridStart=new Date(calCursor.y,calCursor.m,1-startOffset);
@@ -1477,7 +1570,7 @@ function initSync(){
   // vuelta del enlace mágico: Supabase deja la sesión (o el error) en el fragmento
   if(location.hash.includes("error=")){
     const p=new URLSearchParams(location.hash.slice(1));
-    history.replaceState(null,"",location.pathname+location.search);
+    history.replaceState(null,"",location.pathname+location.search+routeForView());
     setTimeout(()=>toast("No se pudo iniciar sesión: "+(p.get("error_description")||p.get("error")||"error desconocido")),300);
   }
   if(location.hash.includes("access_token=")){
@@ -1487,7 +1580,7 @@ function initSync(){
         refresh_token:p.get("refresh_token"),
         expires_at:Math.floor(Date.now()/1000)+parseInt(p.get("expires_in")||"3600")};
       saveSyncCfg();
-      history.replaceState(null,"",location.pathname+location.search);
+      history.replaceState(null,"",location.pathname+location.search+routeForView());
       toast("✅ Sesión iniciada. Sincronizando tu progreso…");
     }
   }
@@ -1495,6 +1588,7 @@ function initSync(){
 }
 
 /* arranque (al final: todas las secciones ya están definidas) */
+initRouting();
 render();
 initSync();
 
@@ -1575,7 +1669,7 @@ function deleteAnnotation(id){
   });
 }
 function jumpToPara(temaId,page,idx){
-  view={name:"tema",tema:temaId,tab:"lectura",page,allPages:true,fresh:false,
+  view={name:"tema",tema:temaId,tab:"lectura",page,allPages:true,fresh:false,para:idx,
         scrollToPage:null,scrollToPara:`para-${page}-${idx}`};
   S.lastTema=temaId; S.lastPage=page; save();
   render();
@@ -1681,7 +1775,7 @@ function findParaForQuote(t,page,quote){
   return best||{page,para:0};
 }
 function openTemaAtPara(temaId,page,para,query){
-  view={name:"tema",tema:temaId,tab:"lectura",page,allPages:true,fresh:false,
+  view={name:"tema",tema:temaId,tab:"lectura",page,allPages:true,fresh:false,para,
         scrollToPage:null,scrollToPara:`para-${page}-${para}`,
         flashQuery:query||null,flashParaKey:temaId+"|"+page+"|"+para};
   S.lastTema=temaId; S.lastPage=page; save();
