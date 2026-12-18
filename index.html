@@ -236,7 +236,7 @@ mark.search{background:var(--hl-amarillo);border-radius:3px;padding:0 2px}
 .anno-item:last-child{border:0}.anno-item:hover{color:var(--terra)}
 .anno-item small{color:var(--muted);display:block}
 @keyframes paraFlash{0%,55%{background:#ffe45e;box-shadow:0 0 0 3px #f2c94c}100%{background:transparent;box-shadow:none}}
-.reading p.para-flash{animation:paraFlash 2.6s ease-out 2}
+.reading .para-flash{animation:paraFlash 2.6s ease-out 2}
 
 /* tema oscuro */
 :root{color-scheme:light}
@@ -272,7 +272,7 @@ html[data-theme="dark"] .para-card-chip{color:#cfe0a4;border-color:#55663a}
 html[data-theme="dark"] .sel-toolbar button:hover{background:rgba(0,0,0,.08)}
 html[data-theme="dark"] .anno{background:#332b18;border-color:#6b5830;color:#f0dfb2}
 html[data-theme="dark"] .modal-bg{background:rgba(0,0,0,.66)}
-html[data-theme="dark"] .reading p.para-flash{animation-name:paraFlashDark}
+html[data-theme="dark"] .reading .para-flash{animation-name:paraFlashDark}
 @keyframes paraFlashDark{0%,55%{background:#7a6414;box-shadow:0 0 0 3px #c9a227}100%{background:transparent;box-shadow:none}}
 ::placeholder{color:var(--muted);opacity:.85}
 @media(max-width:960px){.tema-layout{grid-template-columns:1fr}.tools{position:static}.two{grid-template-columns:1fr}}
