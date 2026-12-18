@@ -177,6 +177,12 @@ html[data-theme="dark"] .cardrow.done-session{border-color:#55663a}
 .metric{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;box-shadow:var(--shadow);text-align:center}
 .metric .m-emoji{font-size:24px}.metric .m-value{font-family:Georgia,serif;font-size:30px;line-height:1.15;margin:4px 0 2px}
 .metric .m-label{color:var(--muted);font-size:12.5px;font-weight:800;letter-spacing:.04em;text-transform:uppercase}
+details.plan-fold>summary{cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:12px}
+details.plan-fold>summary::-webkit-details-marker{display:none}
+details.plan-fold>summary::after{content:"▸";font-size:22px;color:var(--muted);transition:transform .15s}
+details.plan-fold[open]>summary::after{transform:rotate(90deg)}
+details.plan-fold>summary h2{margin:0}
+details.plan-fold .fold-hint{color:var(--muted);font-size:13px;font-weight:700}
 .result{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:17px 19px;margin-bottom:10px;cursor:pointer;line-height:1.65;box-shadow:var(--shadow)}
 .result:hover{border-color:var(--terra)}.result small{color:var(--terra);font-weight:800;display:block;margin-bottom:4px}
 mark.search{background:var(--hl-amarillo);border-radius:3px;padding:0 2px}
@@ -1273,8 +1279,9 @@ function renderCalendario(){
   <h1 class="serif" style="font-size:40px;margin:4px 0 8px">Calendario de estudio</h1>
   <p class="sub" style="font-size:16.5px">Tu plan, a tu manera: genera un plan automático con tu ritmo o añade sesiones sueltas pulsando cualquier día. Todo queda guardado y entra en tu copia de seguridad.</p>
 
-  <div class="panel" style="margin-bottom:16px">
-    <h2 class="serif" style="margin-top:0">✨ Generar mi plan automáticamente</h2>
+  <details class="panel plan-fold" style="margin-bottom:16px" ${events.some(e=>e.generated)?"":"open"}>
+    <summary><h2 class="serif">✨ Generar mi plan automáticamente</h2>
+      <span class="fold-hint">${events.some(e=>e.generated)?"Plan creado · pulsa para desplegar":"Pulsa para plegar"}</span></summary>
     <p class="sub">Coppoo reparte los 28 temas en sesiones de lectura por páginas, en el orden del temario, solo los días que elijas. Si regeneras, se sustituyen las sesiones automáticas y se conservan las que hayas creado a mano.</p>
     <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:flex-end">
       <label style="font-weight:800;font-size:13.5px">Empiezo el<br>
@@ -1295,7 +1302,7 @@ function renderCalendario(){
       <button class="btn primary" onclick="generatePlan()">Generar mi plan</button>
       <span class="sub" style="margin:0" id="planEstimate"></span>
     </div>
-  </div>
+  </details>
 
   <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:26px 0 14px">
     <h2 class="serif" style="margin:0;font-size:28px;text-transform:capitalize">${monthName}</h2>
