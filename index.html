@@ -499,6 +499,8 @@ function renderInicio(){
     <div class="stat"><b>${lastTest?Math.round(lastTest.ok/lastTest.total*100)+"%":"—"}</b><span>${lastTest?`último test: ${esc(lastTest.label)} (${lastTest.ok}/${lastTest.total})`:"aún sin tests realizados"}</span></div>
   </div>
 
+  ${completedHtml(planEvents())}
+
   <div class="two">
     <section>
       <h2 class="sec">Temas pendientes</h2>
@@ -1197,6 +1199,7 @@ document.addEventListener("keydown",e=>{
 /* ================= calendario / plan de estudio ================= */
 let calCursor=null; // {y,m} mes visible
 let justDoneEventId=null; // sesión recién hecha: se queda visible en Próximas sesiones
+let showOverdue=false; // lista de tareas atrasadas desplegada en Tareas Completadas
 const EV_TYPES={lectura:"📖 Lectura",test:"✏️ Test",repaso:"🔁 Repaso",tarjetas:"🃏 Tarjetas",otro:"📌 Otro"};
 function isoOf(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
 function dateOf(iso){const[y,m,d]=iso.split("-").map(Number);return new Date(y,m-1,d);}
@@ -1223,7 +1226,9 @@ function completedHtml(events){
   const sunday=new Date(monday); sunday.setDate(monday.getDate()+6);
   const inWeek=e=>e.date>=isoOf(monday)&&e.date<=isoOf(sunday);
   const weekTotal=events.filter(inWeek).length, weekDone=done.filter(inWeek).length;
-  const overdue=events.filter(e=>!e.done&&e.date<today()).length;
+  const overdueList=events.filter(e=>!e.done&&e.date<today())
+    .sort((x,y)=>(x.date+(x.time||"")).localeCompare(y.date+(y.time||"")));
+  const overdue=overdueList.length;
   const pending=total-done.length;
   const byType=Object.keys(EV_TYPES).map(type=>{
     const all=events.filter(e=>e.type===type), dn=all.filter(e=>e.done).length;
@@ -1239,9 +1244,20 @@ function completedHtml(events){
   <div class="bar" style="margin-bottom:12px"><i style="width:${pct}%"></i></div>
   <p style="margin:0 0 16px">
     <span class="chip">⏳ ${pending} pendiente${pending===1?"":"s"}</span>
-    ${overdue?`<span class="chip terra">⚠️ ${overdue} atrasada${overdue===1?"":"s"}</span>`:`<span class="chip olive">✨ Sin atrasos</span>`}
+    ${overdue?`<button class="chip terra" style="cursor:pointer;border:0;font:inherit" title="Ver qué tareas están atrasadas"
+      onclick="toggleOverdue()">⚠️ ${overdue} atrasada${overdue===1?"":"s"} ${showOverdue?"▴":"▾"}</button>`:`<span class="chip olive">✨ Sin atrasos</span>`}
     ${byType}
   </p>
+  ${overdue&&showOverdue?`<div style="margin-bottom:16px">${overdueList.map(e=>{
+      const days=Math.round((dateOf(today())-dateOf(e.date))/86400000);
+      return `<div class="cardrow" style="border-color:#efc4b2"><div style="flex:1">
+        <b>${esc(e.title)}</b> <span class="chip terra">⚠️ hace ${days} día${days===1?"":"s"}</span>
+        <p>${fmtDate(e.date)}${e.time?" · "+e.time:""}${e.mins?" · "+e.mins+" min":""} · ${EV_TYPES[e.type]||e.type}</p>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:7px">
+        <button class="btn small primary" onclick="completeEvent('${e.id}')">✓ Marcar hecha</button>
+        ${e.tema?`<button class="btn small" onclick="openSession('${e.id}')">${e.type==="test"?"Hacer el test":"Abrir por la pág. "+(e.page||1)}</button>`:""}
+      </div></div>`;}).join("")}</div>`:""}
   ${done.length?done.slice(0,6).map(e=>`<div class="cardrow done-session"><div style="flex:1">
       <b>${esc(e.title)}</b> <span class="chip olive">✓ Hecha</span>
       <p>${e.date===today()?"Hoy":fmtDate(e.date)}${e.time?" · "+e.time:""}${e.mins?" · "+e.mins+" min":""} · ${EV_TYPES[e.type]||e.type}</p>
@@ -1250,6 +1266,10 @@ function completedHtml(events){
     +(done.length>6?`<p class="sub">…y ${done.length-6} tarea${done.length-6===1?"":"s"} completada${done.length-6===1?"":"s"} más.</p>`:"")
     :`<div class="panel">🌱 Todavía no has completado ninguna tarea. Marca la primera en «Próximas sesiones» y aquí verás tu avance.</div>`}`
   :`<div class="panel">🌱 Cuando crees tu plan y completes tareas, aquí verás tu avance de un vistazo.</div>`}`;
+}
+function toggleOverdue(){
+  showOverdue=!showOverdue;
+  const y=window.scrollY; render(); window.scrollTo(0,y);
 }
 function renderCalendario(){
   const now=new Date();
