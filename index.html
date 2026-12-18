@@ -574,7 +574,7 @@ function renderTema(){
   else if(view.tab==="esquema")h+=`<div class="panel"><h2 class="serif" style="margin-top:0">Esquema del Tema ${t.n}</h2>
     <p class="sub">Estructura literal de apartados del documento, con la página del PDF de cada uno. Pulsa un apartado para leerlo.</p>${esquemaHtml(t)}</div>`;
   else h+=`<div class="panel"><h2 class="serif" style="margin-top:0">Test del Tema ${t.n}</h2>
-    <p class="sub">10 preguntas al estilo del examen oficial del INAP, elegidas al azar de un banco de 15 de este tema. Corrección oficial: cada error resta 1/3 de acierto y el blanco no penaliza. Cada respuesta se justifica con la cita literal del temario y su página.</p>
+    <p class="sub">10 preguntas al estilo del examen oficial del INAP, elegidas al azar de un banco de 15 de este tema. Tiempo: 10 minutos, a razón de 1 minuto por pregunta, desde que pulses empezar. Corrección oficial: cada error resta 1/3 de acierto y el blanco no penaliza. Cada respuesta se justifica con la cita literal del temario y su página.</p>
     <button class="btn primary" onclick="startTemaTest('${t.id}')">Empezar el test (10 preguntas)</button>
     ${testHistoryHtml(t.id)}</div>`;
   $("#app").innerHTML=h;
@@ -836,9 +836,10 @@ function shuffle(a){a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Ma
 function startTemaTest(id){
   const t=temaById(id);
   const qs=shuffle(QUESTIONS[id]).slice(0,10).map(q=>({...q,tema:id}));
-  T={title:`Test del Tema ${t.n} · ${t.short}`,label:`Tema ${t.n}`,tema:id,qs,answers:Array(qs.length).fill(null),i:0,finished:false};
+  T={title:`Test del Tema ${t.n} · ${t.short}`,label:`Tema ${t.n}`,tema:id,qs,answers:Array(qs.length).fill(null),i:0,finished:false,
+     deadline:Date.now()+qs.length*60*1000};
   view={name:"tests",tema:null,tab:"lectura",page:1,allPages:true,fresh:true,scrollToPage:null};
-  render(); window.scrollTo(0,0);
+  render(); window.scrollTo(0,0); startTestTimer();
 }
 function renderTests(){
   syncRoute();
@@ -855,7 +856,7 @@ function renderTests(){
 
   <div class="panel">
     <h2 class="serif" style="margin-top:0">🎯 Simulacro personalizado</h2>
-    <p class="sub">Elige temas y número de preguntas. Cada tema aporta hasta 15 preguntas de su banco.</p>
+    <p class="sub">Elige temas y número de preguntas. Cada tema aporta hasta 15 preguntas de su banco. El reloj da 1 minuto por pregunta desde que pulses empezar.</p>
     <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
       <label style="font-weight:800">Preguntas
         <select id="customN" style="margin-left:8px">${[10,20,30,40,50].map(n=>`<option ${n===30?"selected":""}>${n}</option>`).join("")}</select></label>
@@ -880,7 +881,7 @@ function renderTests(){
       return `<div class="tcard" style="cursor:default">
         <span class="k">Tema ${t.n}${best!==null?` · mejor nota ${best}%`:""}</span>
         <h3>${esc(t.short)}</h3>
-        <p>10 preguntas estilo INAP · banco de 15 · justificación con cita y página</p>
+        <p>10 preguntas estilo INAP · 10 minutos · banco de 15 · justificación con cita y página</p>
         <button class="btn small primary" onclick="startTemaTest('${t.id}')">Hacer el test</button>
         <button class="btn small" onclick="openTema('${t.id}')">Leer el tema</button></div>`;}).join("")}</div>`).join("")}
 
@@ -897,17 +898,18 @@ function startCustomTest(){
   if(qs.length<wanted)toast(`Con esos temas el máximo es ${pool.length} preguntas: simulacro de ${qs.length}.`);
   const names=[...customSel].map(id=>"Tema "+temaById(id).n).join(", ");
   T={title:`Simulacro personalizado (${qs.length} preguntas)`,label:"Simulacro: "+names,tema:null,
-     qs,answers:Array(qs.length).fill(null),i:0,finished:false};
-  renderTests(); window.scrollTo(0,0);
+     qs,answers:Array(qs.length).fill(null),i:0,finished:false,
+     deadline:Date.now()+qs.length*60*1000};
+  renderTests(); window.scrollTo(0,0); startTestTimer();
 }
 function renderTestRunner(){
   if(T.finished)return renderTestResults();
   const q=T.qs[T.i], t=temaById(q.tema);
   const answered=T.answers.filter(a=>a!==null).length;
   $("#app").innerHTML=`
-  <button class="btn small" onclick="askConfirm('¿Salir del test? Se perderán las respuestas.','Salir del test',()=>{T=null;renderTests();})">← Salir del test</button>
+  <button class="btn small" onclick="askConfirm('¿Salir del test? Se perderán las respuestas.','Salir del test',()=>{stopTestTimer();T=null;renderTests();})">← Salir del test</button>
   <h1 class="serif" style="font-size:32px;margin:16px 0 4px">${esc(T.title)}</h1>
-  <p class="sub">Pregunta ${T.i+1} de ${T.qs.length} · ${answered} respondidas · ${T.qs.length-answered} pendientes${T.official?` · ${T.i<30?"Primera parte · Bloque I":"Segunda parte · Bloque II"}`:""}${T.deadline?` · ⏱ <b id="testTimer"></b>`:""}</p>
+  <p class="sub">Pregunta ${T.i+1} de ${T.qs.length} · ${answered} respondidas · ${T.qs.length-answered} pendientes${T.official?` · ${T.i<30?"Primera parte · Bloque I":"Segunda parte · Bloque II"}`:""}${T.deadline?` · ⏱ <b id="testTimer">${testTimeLeftText()}</b>`:""}</p>
   <div class="bar" style="margin-bottom:18px"><i style="width:${answered/T.qs.length*100}%"></i></div>
   <div class="qcard">
     <span class="chip terra">${BLOQUES[t.b]} · Tema ${t.n} · ${esc(t.short)}</span>
@@ -1736,9 +1738,14 @@ function startOfficialSim(){
   const qs=[...shuffle(poolOrg).slice(0,30),...shuffle(poolAct).slice(0,50)];
   T={title:"Simulacro oficial INAP (80 preguntas)",label:"Simulacro oficial INAP",tema:null,
      qs,answers:Array(qs.length).fill(null),i:0,finished:false,official:true,
-     deadline:Date.now()+80*60*1000};
+     deadline:Date.now()+qs.length*60*1000};
   view={name:"tests",tema:null,tab:"lectura",page:1,allPages:true,fresh:true,scrollToPage:null};
   render(); window.scrollTo(0,0); startTestTimer();
+}
+function testTimeLeftText(){
+  if(!T||!T.deadline)return "";
+  const leftSec=Math.ceil(Math.max(0,T.deadline-Date.now())/1000);
+  return String(Math.floor(leftSec/60)).padStart(2,"0")+":"+String(leftSec%60).padStart(2,"0")+" restantes";
 }
 function startTestTimer(){
   stopTestTimer();
@@ -1746,8 +1753,8 @@ function startTestTimer(){
     const el=document.getElementById("testTimer");
     if(!T||!T.deadline||T.finished){stopTestTimer();return;}
     const left=Math.max(0,T.deadline-Date.now());
-    if(el)el.textContent=String(Math.floor(left/60000)).padStart(2,"0")+":"+String(Math.floor(left%60000/1000)).padStart(2,"0")+" restantes";
-    if(left<=0){stopTestTimer();toast("⏰ Tiempo agotado. Corrigiendo el simulacro…");doFinishTest();}
+    if(el){el.textContent=testTimeLeftText();el.style.color=left<=60000?"var(--terra)":"";}
+    if(left<=0){stopTestTimer();toast("⏰ Tiempo agotado. Corrigiendo el test…");doFinishTest();}
   };
   tick(); testTimerInt=setInterval(tick,1000);
 }
