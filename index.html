@@ -173,6 +173,10 @@ select,input[type=number]{padding:10px 13px;border:1px solid var(--line);border-
 .cardrow.done-session{background:var(--olive-soft);border-color:#c9d4a8}
 .cardrow.done-session b{text-decoration:line-through}
 html[data-theme="dark"] .cardrow.done-session{border-color:#55663a}
+.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:14px}
+.metric{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;box-shadow:var(--shadow);text-align:center}
+.metric .m-emoji{font-size:24px}.metric .m-value{font-family:Georgia,serif;font-size:30px;line-height:1.15;margin:4px 0 2px}
+.metric .m-label{color:var(--muted);font-size:12.5px;font-weight:800;letter-spacing:.04em;text-transform:uppercase}
 .result{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:17px 19px;margin-bottom:10px;cursor:pointer;line-height:1.65;box-shadow:var(--shadow)}
 .result:hover{border-color:var(--terra)}.result small{color:var(--terra);font-weight:800;display:block;margin-bottom:4px}
 mark.search{background:var(--hl-amarillo);border-radius:3px;padding:0 2px}
@@ -1203,6 +1207,44 @@ function nextSessionHtml(){
     ${t?`<button class="btn small" onclick="openSession('${e.id}')">${e.type==="test"?"Hacer el test":"Abrir por la página "+(e.page||1)}</button>`:""}
     <button class="btn small" onclick="go('calendario')">Ver calendario</button>`;
 }
+function completedHtml(events){
+  const done=events.filter(e=>e.done)
+    .sort((x,y)=>(y.date+(y.time||"")).localeCompare(x.date+(x.time||"")));
+  const total=events.length, pct=total?Math.round(done.length/total*100):0;
+  const mins=done.reduce((s,e)=>s+(e.mins||0),0);
+  const minsTxt=mins>=60?Math.floor(mins/60)+" h"+(mins%60?" "+(mins%60)+" min":""):mins+" min";
+  const now=new Date(), monday=new Date(now); monday.setDate(now.getDate()-((now.getDay()+6)%7));
+  const sunday=new Date(monday); sunday.setDate(monday.getDate()+6);
+  const inWeek=e=>e.date>=isoOf(monday)&&e.date<=isoOf(sunday);
+  const weekTotal=events.filter(inWeek).length, weekDone=done.filter(inWeek).length;
+  const overdue=events.filter(e=>!e.done&&e.date<today()).length;
+  const pending=total-done.length;
+  const byType=Object.keys(EV_TYPES).map(type=>{
+    const all=events.filter(e=>e.type===type), dn=all.filter(e=>e.done).length;
+    return all.length?`<span class="chip ${dn===all.length?"olive":""}">${EV_TYPES[type]} ${dn}/${all.length}</span>`:"";
+  }).join("");
+  return `<h2 class="sec">Tareas Completadas</h2>
+  ${total?`<div class="metrics">
+    <div class="metric"><div class="m-emoji">✅</div><div class="m-value">${done.length}/${total}</div><div class="m-label">Tareas hechas</div></div>
+    <div class="metric"><div class="m-emoji">📈</div><div class="m-value">${pct}%</div><div class="m-label">Del plan</div></div>
+    <div class="metric"><div class="m-emoji">⏱️</div><div class="m-value">${minsTxt}</div><div class="m-label">Tiempo completado</div></div>
+    <div class="metric"><div class="m-emoji">📅</div><div class="m-value">${weekDone}/${weekTotal}</div><div class="m-label">Esta semana</div></div>
+  </div>
+  <div class="bar" style="margin-bottom:12px"><i style="width:${pct}%"></i></div>
+  <p style="margin:0 0 16px">
+    <span class="chip">⏳ ${pending} pendiente${pending===1?"":"s"}</span>
+    ${overdue?`<span class="chip terra">⚠️ ${overdue} atrasada${overdue===1?"":"s"}</span>`:`<span class="chip olive">✨ Sin atrasos</span>`}
+    ${byType}
+  </p>
+  ${done.length?done.slice(0,6).map(e=>`<div class="cardrow done-session"><div style="flex:1">
+      <b>${esc(e.title)}</b> <span class="chip olive">✓ Hecha</span>
+      <p>${e.date===today()?"Hoy":fmtDate(e.date)}${e.time?" · "+e.time:""}${e.mins?" · "+e.mins+" min":""} · ${EV_TYPES[e.type]||e.type}</p>
+    </div>
+    <button class="btn small" onclick="reopenEvent('${e.id}')">Deshacer</button></div>`).join("")
+    +(done.length>6?`<p class="sub">…y ${done.length-6} tarea${done.length-6===1?"":"s"} completada${done.length-6===1?"":"s"} más.</p>`:"")
+    :`<div class="panel">🌱 Todavía no has completado ninguna tarea. Marca la primera en «Próximas sesiones» y aquí verás tu avance.</div>`}`
+  :`<div class="panel">🌱 Cuando crees tu plan y completes tareas, aquí verás tu avance de un vistazo.</div>`}`;
+}
 function renderCalendario(){
   const now=new Date();
   if(!calCursor)calCursor={y:now.getFullYear(),m:now.getMonth()};
@@ -1282,7 +1324,8 @@ function renderCalendario(){
       ${t?`<button class="btn small" onclick="openSession('${e.id}')">${e.type==="test"?"Hacer el test":"Abrir por la pág. "+(e.page||1)}</button>`:""}
       <button class="btn small" onclick="openEventForm('${e.id}')">Editar</button>
     </div></div>`;}).join("")
-  :`<div class="panel">No hay sesiones próximas. Genera tu plan arriba o pulsa un día del calendario para añadir una sesión.</div>`}`;
+  :`<div class="panel">No hay sesiones próximas. Genera tu plan arriba o pulsa un día del calendario para añadir una sesión.</div>`}
+  ${completedHtml(events)}`;
   updatePlanEstimate();
   document.querySelectorAll("#planPages,#planPerDay,.planDay,#planTests").forEach(el=>el.addEventListener("change",updatePlanEstimate));
 }
