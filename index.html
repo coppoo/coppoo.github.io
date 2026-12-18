@@ -751,7 +751,6 @@ function lecturaHtml(t){
     <aside class="tools">
       <div class="tool">
         <h4>✎ Anotaciones (${(S.annotations||[]).filter(x=>x.tema===t.id).length})</h4>
-        <p>Pasa el ratón sobre cualquier párrafo: <b>✎</b> para anotar justo ahí y <b>🃏</b> para crear una tarjeta desde ese párrafo. Si seleccionas un fragmento concreto, aparecerá una barra flotante para anotarlo o convertirlo en tarjeta. Y recuerda: clic en el párrafo = amarillo pastel, otro = rojo pastel, otro = quitar.</p>
         ${(S.annotations||[]).filter(x=>x.tema===t.id).map(x=>`
           <div class="anno-item" onclick="jumpToPara('${t.id}',${x.page},${x.para})">
             ${esc(x.text.slice(0,110))}${x.text.length>110?"…":""}
