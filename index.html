@@ -945,7 +945,7 @@ function renderTestRunner(){
   const q=T.qs[T.i], t=temaById(q.tema);
   const answered=T.answers.filter(a=>a!==null).length;
   $("#app").innerHTML=`
-  <button class="btn small" onclick="askConfirm('¿Salir del test? Se perderán las respuestas.','Salir del test',()=>{stopTestTimer();T=null;renderTests();})">← Salir del test</button>
+  <button class="btn small" style="color:#8f3a1d;border-color:#efc4b2" onclick="askConfirm('¿Abandonar el test? Se perderán las respuestas y no se guardará en el historial.','Abandonar Test',()=>{stopTestTimer();T=null;renderTests();toast('Test abandonado.');})">✕ Abandonar Test</button>
   <h1 class="serif" style="font-size:32px;margin:16px 0 4px">${esc(T.title)}</h1>
   <p class="sub">Pregunta ${T.i+1} de ${T.qs.length} · ${answered} respondidas · ${T.qs.length-answered} pendientes${T.official?` · ${T.i<30?"Primera parte · Bloque I":"Segunda parte · Bloque II"}`:""}${T.deadline?` · ⏱ <b id="testTimer">${testTimeLeftText()}</b>`:""}</p>
   <div class="bar" style="margin-bottom:18px"><i style="width:${answered/T.qs.length*100}%"></i></div>
