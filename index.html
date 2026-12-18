@@ -183,6 +183,9 @@ details.plan-fold>summary::after{content:"▸";font-size:22px;color:var(--muted)
 details.plan-fold[open]>summary::after{transform:rotate(90deg)}
 details.plan-fold>summary h2{margin:0}
 details.plan-fold .fold-hint{color:var(--muted);font-size:13px;font-weight:700}
+.apartado-link{display:block;padding:5px 8px;margin:0 -8px;border-radius:8px;color:var(--ink);text-decoration:none;font-size:13.5px;line-height:1.4;cursor:pointer}
+.apartado-link:hover{background:var(--paper2);text-decoration:underline}
+.apartado-link .pg{color:var(--muted);font-weight:700;white-space:nowrap}
 .result{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:17px 19px;margin-bottom:10px;cursor:pointer;line-height:1.65;box-shadow:var(--shadow)}
 .result:hover{border-color:var(--terra)}.result small{color:var(--terra);font-weight:800;display:block;margin-bottom:4px}
 mark.search{background:var(--hl-amarillo);border-radius:3px;padding:0 2px}
@@ -648,8 +651,8 @@ function testHistoryHtml(temaId){
 
 /* ================= lectura ================= */
 function paraHtml(t,page,idx,text){
-  if(text.startsWith("## "))return `<h3>${esc(text.slice(3))}</h3>`;
-  if(text.startsWith("### "))return `<h4>${esc(text.slice(4))}</h4>`;
+  if(text.startsWith("## "))return `<h3 id="para-${page}-${idx}" style="scroll-margin-top:96px">${esc(text.slice(3))}</h3>`;
+  if(text.startsWith("### "))return `<h4 id="para-${page}-${idx}" style="scroll-margin-top:96px">${esc(text.slice(4))}</h4>`;
   let body=esc(text);
   if(view.flashQuery&&view.flashParaKey===t.id+"|"+page+"|"+idx){
     const q=view.flashQuery.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
@@ -764,9 +767,8 @@ function lecturaHtml(t){
       </div>
       <div class="tool">
         <h4>🗂 Apartados</h4>
-        ${headingsOf(t).slice(0,14).map(hd=>`<div style="padding:4px 0;font-size:13.5px;line-height:1.4">
-          <a href="#" onclick="gotoPage(${hd.page});return false" style="color:var(--ink);text-decoration:none">${esc(hd.txt)}</a>
-          <span style="color:var(--muted);font-weight:700"> · p.${hd.page}</span></div>`).join("")
+        ${headingsOf(t).slice(0,14).map(hd=>`<a class="apartado-link" href="#" title="Ir a este apartado (página ${hd.page})"
+          style="${hd.lvl===2?"padding-left:22px":""}" onclick="jumpToPara('${t.id}',${hd.page},${hd.idx});return false">${esc(hd.txt)}<span class="pg"> · p.${hd.page}</span></a>`).join("")
           ||`<p>Este documento no trae apartados numerados claros; navega por páginas.</p>`}
         <button class="btn small" style="margin-top:10px" onclick="setTemaTab('esquema')">Ver esquema completo</button>
       </div>
@@ -847,7 +849,7 @@ function esquemaHtml(t){
     <ul class="tree">${t.content.map(([page])=>`<li><a class="node" href="#" onclick="openTema('${t.id}',${page});return false">Página ${page} del PDF</a></li>`).join("")}</ul>`;
   }
   return `<ul class="tree">${heads.map(hd=>
-    `<li class="${hd.lvl===2?"lvl2":""}"><a class="node" href="#" onclick="openTema('${t.id}',${hd.page});return false">${esc(hd.txt)}</a><span class="pg">p. ${hd.page}</span></li>`).join("")}</ul>`;
+    `<li class="${hd.lvl===2?"lvl2":""}"><a class="node" href="#" onclick="jumpToPara('${t.id}',${hd.page},${hd.idx});return false">${esc(hd.txt)}</a><span class="pg">p. ${hd.page}</span></li>`).join("")}</ul>`;
 }
 function renderEsquemas(){
   $("#app").innerHTML=`<h1 class="serif" style="font-size:40px;margin:4px 0 8px">Esquemas</h1>
