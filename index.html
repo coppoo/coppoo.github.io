@@ -615,6 +615,9 @@ function lecturaHtml(t){
         </span>
       </div>
       <article class="reading" id="reading">${body}</article>
+      ${(view.allPages||view.page===pages[pages.length-1])?`<div style="text-align:center;margin:26px 0 6px">
+        <button class="btn primary" style="font-size:16px;padding:14px 28px" onclick="setTemaTab('test')">Hacer test del Tema ${t.n}</button>
+      </div>`:""}
       <div class="pagenav">
         <button class="btn small" ${prev?"":'disabled'} onclick="gotoPage(${prev||view.page})">← Anterior</button>
         <label style="font-size:14px;font-weight:700;color:var(--muted)">Ir a la página
