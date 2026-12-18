@@ -153,6 +153,9 @@ select,input[type=number]{padding:10px 13px;border:1px solid var(--line);border-
 .flash .a{font-family:Georgia,serif;font-size:19px;line-height:1.7;background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:20px;margin-top:20px}
 .cardrow{display:flex;gap:14px;align-items:flex-start;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:17px 19px;margin-bottom:10px}
 .cardrow p{margin:4px 0;color:var(--muted);line-height:1.55;font-size:14.5px}
+.cardrow.done-session{background:var(--olive-soft);border-color:#c9d4a8}
+.cardrow.done-session b{text-decoration:line-through}
+html[data-theme="dark"] .cardrow.done-session{border-color:#55663a}
 .result{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:17px 19px;margin-bottom:10px;cursor:pointer;line-height:1.65;box-shadow:var(--shadow)}
 .result:hover{border-color:var(--terra)}.result small{color:var(--terra);font-weight:800;display:block;margin-bottom:4px}
 mark.search{background:var(--hl-amarillo);border-radius:3px;padding:0 2px}
@@ -1148,6 +1151,7 @@ document.addEventListener("keydown",e=>{
 
 /* ================= calendario / plan de estudio ================= */
 let calCursor=null; // {y,m} mes visible
+let justDoneEventId=null; // sesión recién hecha: se queda visible en Próximas sesiones
 const EV_TYPES={lectura:"📖 Lectura",test:"✏️ Test",repaso:"🔁 Repaso",tarjetas:"🃏 Tarjetas",otro:"📌 Otro"};
 function isoOf(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
 function dateOf(iso){const[y,m,d]=iso.split("-").map(Number);return new Date(y,m-1,d);}
@@ -1186,7 +1190,7 @@ function renderCalendario(){
         onclick="event.stopPropagation();openEventForm('${e.id}')">${e.done?"✓ ":""}${e.time?e.time+" ":""}${esc(e.title)}</button>`).join("")}
     </div>`;
   }
-  const upcoming=events.filter(e=>!e.done&&e.date>=today())
+  const upcoming=events.filter(e=>(!e.done||e.id===justDoneEventId)&&e.date>=today())
     .sort((a,b)=>(a.date+(a.time||"")).localeCompare(b.date+(b.time||""))).slice(0,10);
   $("#app").innerHTML=`
   <h1 class="serif" style="font-size:40px;margin:4px 0 8px">Calendario de estudio</h1>
@@ -1232,12 +1236,14 @@ function renderCalendario(){
   <h2 class="sec">Próximas sesiones</h2>
   ${upcoming.length?upcoming.map(e=>{
     const t=e.tema?temaById(e.tema):null;
-    return `<div class="cardrow"><div style="flex:1">
-      <b>${esc(e.title)}</b>
+    return `<div class="cardrow ${e.done?"done-session":""}"><div style="flex:1">
+      <b>${esc(e.title)}</b>${e.done?` <span class="chip olive">✓ Hecha</span>`:""}
       <p>${e.date===today()?"Hoy":fmtDate(e.date)}${e.time?" · "+e.time:""}${e.mins?" · "+e.mins+" min":""} · ${EV_TYPES[e.type]||e.type}${e.notes?" · "+esc(e.notes):""}</p>
     </div>
     <div style="display:flex;flex-direction:column;gap:7px">
-      <button class="btn small primary" onclick="completeEvent('${e.id}')">✓ Hecha</button>
+      ${e.done
+        ?`<button class="btn small" onclick="reopenEvent('${e.id}')">Deshacer</button>`
+        :`<button class="btn small primary" onclick="completeEvent('${e.id}')">✓ Marcar hecha</button>`}
       ${t?`<button class="btn small" onclick="openSession('${e.id}')">${e.type==="test"?"Hacer el test":"Abrir por la pág. "+(e.page||1)}</button>`:""}
       <button class="btn small" onclick="openEventForm('${e.id}')">Editar</button>
     </div></div>`;}).join("")
@@ -1369,10 +1375,16 @@ function deleteEvent(id){
 }
 function completeEvent(id){
   const e=planEvents().find(x=>x.id===id); if(!e)return;
-  e.done=true;
+  e.done=true; justDoneEventId=id;
   logActivity(`Sesión de estudio hecha: ${e.title}.`);
   save(); render();
-  toast("✓ Sesión hecha. Buen trabajo.");
+  toast(`✓ Hecha: ${e.title}`);
+}
+function reopenEvent(id){
+  const e=planEvents().find(x=>x.id===id); if(!e)return;
+  e.done=false; if(justDoneEventId===id)justDoneEventId=null;
+  save(); render();
+  toast("Sesión marcada de nuevo como pendiente.");
 }
 
 /* ================= sincronización (Supabase, opcional) =================
