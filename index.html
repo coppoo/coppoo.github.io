@@ -368,6 +368,19 @@ h2.sec{font-size:30px;margin-top:46px}
  .reading h3{margin-left:0}
  footer{padding-bottom:110px}
 }
+/* calendario: etiqueta corta en móvil y día seleccionado */
+.ev-short{display:none}
+.cal-cell.selected{border-color:var(--terra);box-shadow:0 0 0 2px var(--terra-soft)}
+.cal-day .plus{cursor:pointer;padding:0 4px}
+@media(max-width:760px){
+ .cal-grid{gap:4px}
+ .cal-head{font-size:11px;padding:2px 0}
+ .cal-cell{min-height:66px;padding:4px;border-radius:11px}
+ .cal-day{font-size:13px}
+ .cal-day .plus{display:none}
+ .cal-ev{font-size:10px;padding:3px 4px;border-radius:6px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .ev-full{display:none}.ev-short{display:inline}
+}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}html{scroll-behavior:auto}}
 </style>
 </head>
@@ -1681,6 +1694,7 @@ document.addEventListener("keydown",e=>{
 
 /* ================= calendario / plan de estudio ================= */
 let calCursor=null; // {y,m} mes visible
+let calSelected=null; // día seleccionado en el calendario
 let justDoneEventId=null; // sesión recién hecha: se queda visible en Próximas sesiones
 let showOverdue=false; // lista de tareas atrasadas desplegada en Tareas Completadas
 const EV_TYPES={lectura:"📖 Lectura",test:"✏️ Test",repaso:"🔁 Repaso",tarjetas:"🃏 Tarjetas",otro:"📌 Otro"};
@@ -1754,6 +1768,43 @@ function toggleOverdue(){
   showOverdue=!showOverdue;
   const y=window.scrollY; render(); window.scrollTo(0,y);
 }
+
+function evShort(e){
+  const m=(e.title||"").match(/Tema (\d+)/);
+  const pg=(e.title||"").match(/págs?\.?\s*(\d+)[–-](\d+)/);
+  const icon={lectura:"📖",test:"🧪",repaso:"🔁",tarjetas:"🃏",otro:"•"}[e.type]||"•";
+  if(m)return icon+" T"+m[1]+(pg?" · "+pg[1]+"-"+pg[2]:"");
+  const words=(e.title||"Sesión").split(" ").slice(0,2).join(" ");
+  return icon+" "+words;
+}
+function selectCalDay(iso){
+  calSelected=iso;
+  const y=window.scrollY; renderCalendario(); window.scrollTo(0,y);
+  const el=document.getElementById("calDayDetail");
+  if(el&&window.innerWidth<=760)el.scrollIntoView({behavior:"smooth",block:"nearest"});
+}
+function calDayDetailHtml(events){
+  const iso=calSelected||today();
+  const list=events.filter(e=>e.date===iso).sort((x,y)=>(x.time||"").localeCompare(y.time||""));
+  const label=new Date(iso+"T12:00:00").toLocaleDateString("es-ES",{weekday:"long",day:"numeric",month:"long"});
+  return `<div class="panel" id="calDayDetail" style="margin-top:16px">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+      <h3 class="serif" style="margin:0;font-size:21px;text-transform:capitalize">${iso===today()?"Hoy · ":""}${label}</h3>
+      <button class="btn small" onclick="openEventForm(null,'${iso}')">+ Añadir sesión</button>
+    </div>
+    ${list.length?list.map(e=>{const t=e.tema?temaById(e.tema):null;return `
+      <div class="cardrow ${e.done?"done-session":""}" style="margin-top:12px"><div style="flex:1">
+        <b>${e.done?"✓ ":""}${esc(e.title)}</b>
+        <p>${e.time?e.time+" · ":""}${EV_TYPES[e.type]||e.type}${e.mins?" · "+e.mins+" min":""}${e.notes?" · "+esc(e.notes):""}</p>
+      </div><div style="display:flex;flex-direction:column;gap:7px">
+        ${t?`<button class="btn small primary" onclick="openSession('${e.id}')">${e.type==="test"?"Hacer el test":"Abrir por la pág. "+(e.page||1)}</button>`:""}
+        ${e.done?`<button class="btn small" onclick="reopenEvent('${e.id}')">Deshacer</button>`
+                :`<button class="btn small" onclick="completeEvent('${e.id}')">✓ Marcar hecha</button>`}
+        <button class="btn small" onclick="openEventForm('${e.id}')">Editar</button>
+      </div></div>`;}).join("")
+    :`<p class="sub" style="margin:12px 0 0">Sin sesiones este día. Pulsa «+ Añadir sesión» si quieres estudiar algo suelto.</p>`}
+  </div>`;
+}
 function renderCalendario(){
   const now=new Date();
   if(!calCursor)calCursor={y:now.getFullYear(),m:now.getMonth()};
@@ -1770,10 +1821,10 @@ function renderCalendario(){
     const iso=isoOf(d), inMonth=d.getMonth()===calCursor.m;
     const dayEvents=events.filter(e=>e.date===iso)
       .sort((a,b)=>(a.time||"").localeCompare(b.time||""));
-    cells+=`<div class="cal-cell ${inMonth?"":"other"} ${iso===today()?"today":""}" onclick="openEventForm(null,'${iso}')" title="Pulsa para añadir una sesión">
-      <div class="cal-day"><span>${d.getDate()}</span><span class="plus">+</span></div>
+    cells+=`<div class="cal-cell ${inMonth?"":"other"} ${iso===today()?"today":""} ${iso===(calSelected||today())?"selected":""}" onclick="selectCalDay('${iso}')" title="Pulsa para ver el día">
+      <div class="cal-day"><span>${d.getDate()}</span><span class="plus" onclick="event.stopPropagation();openEventForm(null,'${iso}')" title="Añadir sesión">+</span></div>
       ${dayEvents.map(e=>`<button class="cal-ev ${e.type} ${e.done?"done":""}" title="${esc(e.title)}"
-        onclick="event.stopPropagation();openEventForm('${e.id}')">${e.done?"✓ ":""}${e.time?e.time+" ":""}${esc(e.title)}</button>`).join("")}
+        onclick="event.stopPropagation();selectCalDay('${iso}')"><span class="ev-full">${e.done?"✓ ":""}${e.time?e.time+" ":""}${esc(e.title)}</span><span class="ev-short">${e.done?"✓ ":""}${esc(evShort(e))}</span></button>`).join("")}
     </div>`;
   }
   const upcoming=events.filter(e=>(!e.done||e.id===justDoneEventId)&&e.date>=today())
@@ -1824,6 +1875,7 @@ function renderCalendario(){
   ${events.length?`<div class="bar" style="margin-bottom:14px"><i style="width:${Math.round(doneCount/events.length*100)}%"></i></div>
   <p class="sub">${doneCount} de ${events.length} sesiones hechas (${Math.round(doneCount/events.length*100)}% del plan).</p>`:""}
   <div class="cal-grid">${["Lun","Mar","Mié","Jue","Vie","Sáb","Dom"].map(d=>`<div class="cal-head">${d}</div>`).join("")}${cells}</div>
+  ${calDayDetailHtml(events)}
 
   <h2 class="sec">Próximas sesiones</h2>
   ${upcoming.length?upcoming.map(e=>{
