@@ -345,7 +345,7 @@ let T = null;        // test en curso
 let review = null;   // repaso de tarjetas
 let customSel = new Set();
 
-function blankState(){return {status:{},pagesRead:{},notes:{},highlights:[],cards:[],tests:[],activity:[],lastTema:null,lastPage:1,planEvents:[],paraMarks:{},annotations:[],qstats:{},dailyDone:{},temaSteps:{},updatedAt:0};}
+function blankState(){return {status:{},pagesRead:{},notes:{},highlights:[],cards:[],tests:[],activity:[],lastTema:null,lastPage:1,planEvents:[],paraMarks:{},annotations:[],qstats:{},dailyDone:{},temaSteps:{},planCfg:null,updatedAt:0};}
 function loadState(){
   try{const s=JSON.parse(localStorage.getItem(LS)); if(s&&typeof s==="object")return Object.assign(blankState(),s);}catch(e){}
   const s=blankState();
@@ -693,9 +693,11 @@ function renderInicio(){
     <div class="hoy-card">
       <span class="k">📅 Plan</span>
       <h3>${sesionHoy?esc(sesionHoy.title):upcoming.length?"Próxima sesión":"Sin plan"}</h3>
-      <p>${sesionHoy?`Hoy${sesionHoy.time?" a las "+sesionHoy.time:""}${sesionHoy.mins?" · "+sesionHoy.mins+" min":""}.`
+      <p>${overdueGenerated().length?`⚠️ ${overdueGenerated().length} sesiones atrasadas. Recoloca y el plan se redistribuye desde hoy sin tocar lo hecho.`
+        :sesionHoy?`Hoy${sesionHoy.time?" a las "+sesionHoy.time:""}${sesionHoy.mins?" · "+sesionHoy.mins+" min":""}.`
         :upcoming.length?`${fmtDate(upcoming[0].date)} · ${esc(upcoming[0].title)}`
         :"Crea tu plan en el calendario y aquí verás qué toca cada día."}</p>
+      ${overdueGenerated().length?`<button class="btn primary" onclick="askReplan()">🔁 Recolocar mi plan</button>`:""}
       <button class="btn" onclick="go('calendario')">${upcoming.length?"Ver calendario":"Crear mi plan"}</button>
     </div>
   </div>
@@ -1666,6 +1668,10 @@ function renderCalendario(){
         <input type="time" id="planTime" value="17:00" style="margin-top:6px;padding:9px;border:1px solid var(--line);border-radius:12px;background:var(--card)"></label>
       <label class="checkitem" style="border:0;padding:0 0 4px"><input type="checkbox" id="planTests" checked>
         <span>Añadir test al terminar cada tema</span></label>
+      <label style="font-weight:800;font-size:13.5px">Fecha objetivo (examen)<br>
+        <input type="date" id="planExam" value="${(S.planCfg||{}).examDate||""}" style="margin-top:6px;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--card)"></label>
+      <label style="font-weight:800;font-size:13.5px">Colchón de repaso<br>
+        <select id="planBuffer" style="margin-top:6px">${[0,1,2,3,4].map(n=>`<option value="${n}" ${n===((S.planCfg||{}).bufferWeeks??2)?"selected":""}>${n} semana${n===1?"":"s"}</option>`).join("")}</select></label>
     </div>
     <p style="font-weight:800;font-size:13.5px;margin:16px 0 8px">Días de estudio</p>
     <div class="daychecks">${["Lunes","Martes","Miércoles","Jueves","Viernes","Sábado","Domingo"].map((d,i)=>
@@ -1675,6 +1681,7 @@ function renderCalendario(){
       <span class="sub" style="margin:0" id="planEstimate"></span>
     </div>
   </details>
+  ${planPaceHtml()}
 
   <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:26px 0 14px">
     <h2 class="serif" style="margin:0;font-size:28px;text-transform:capitalize">${monthName}</h2>
@@ -1752,6 +1759,9 @@ function generatePlan(){
   doGeneratePlan(startIso,pages,perDay,time,days,manual,items);
 }
 function doGeneratePlan(startIso,pages,perDay,time,days,manual,items){
+  S.planCfg={pages,perDay,time,days:[...days],
+    examDate:($("#planExam")||{}).value||(S.planCfg||{}).examDate||"",
+    bufferWeeks:parseInt(($("#planBuffer")||{}).value)||(S.planCfg||{}).bufferWeeks||2};
   const generated=[];
   let d=dateOf(startIso), i=0, guard=0;
   while(i<items.length&&guard++<3000){
@@ -1772,6 +1782,100 @@ function doGeneratePlan(startIso,pages,perDay,time,days,manual,items){
   renderCalendario();
   toast(`📅 Plan creado: ${generated.length} sesiones, terminas el ${fmtDate(end.date)}.`);
 }
+/* ================= plan que se recoloca ================= */
+function planCfg(){
+  if(S.planCfg&&S.planCfg.days&&S.planCfg.days.length)return S.planCfg;
+  const gen=planEvents().filter(e=>e.generated);
+  if(!gen.length)return null;
+  const days=[...new Set(gen.map(e=>(dateOf(e.date).getDay()+6)%7))].sort();
+  const perDate={};gen.forEach(e=>perDate[e.date]=(perDate[e.date]||0)+1);
+  const perDay=Math.max(...Object.values(perDate));
+  const times={};gen.forEach(e=>{if(e.time)times[e.time]=(times[e.time]||0)+1;});
+  const time=Object.keys(times).sort((x,y)=>times[y]-times[x])[0]||"";
+  return {days,perDay,time,examDate:"",bufferWeeks:2,inferred:true};
+}
+function pendingGenerated(){
+  const idx=id=>TEMAS.findIndex(t=>t.id===id);
+  return planEvents().filter(e=>e.generated&&!e.done)
+    .sort((x,y)=>(idx(x.tema)-idx(y.tema))||
+      ((x.type==="test")-(y.type==="test"))||((x.page||1)-(y.page||1))||x.date.localeCompare(y.date));
+}
+function overdueGenerated(){return pendingGenerated().filter(e=>e.date<today());}
+function distributeFrom(items,cfg,startIso){
+  const dates=[];let d=dateOf(startIso||today()),guard=0,i=0;
+  while(i<items.length&&guard++<3000){
+    if(cfg.days.includes((d.getDay()+6)%7)){
+      for(let k=0;k<cfg.perDay&&i<items.length;k++,i++)dates.push(isoOf(d));
+    }
+    d.setDate(d.getDate()+1);
+  }
+  return dates;
+}
+function replanPreview(){
+  const cfg=planCfg(), pend=pendingGenerated();
+  if(!cfg||!pend.length)return null;
+  const dates=distributeFrom(pend,cfg,today());
+  return {cfg,pend,overdue:overdueGenerated().length,
+    newEnd:dates[dates.length-1],
+    oldEnd:pend.map(e=>e.date).sort().slice(-1)[0]};
+}
+function doReplan(){
+  const prev=replanPreview(); if(!prev)return;
+  const dates=distributeFrom(prev.pend,prev.cfg,today());
+  prev.pend.forEach((e,i)=>{e.date=dates[i];if(prev.cfg.time)e.time=prev.cfg.time;});
+  logActivity(`Plan recolocado: ${prev.pend.length} sesiones pendientes redistribuidas desde hoy; nuevo fin el ${fmtDate(prev.newEnd)}.`);
+  save(); render();
+  toast(`📅 Plan recolocado: terminas el ${fmtDate(prev.newEnd)}.`);
+}
+function askReplan(){
+  const prev=replanPreview();
+  if(!prev){toast("No hay sesiones automáticas pendientes que recolocar.");return;}
+  askConfirm(`Se redistribuirán tus ${prev.pend.length} sesiones automáticas pendientes desde hoy, a tu ritmo guardado (${prev.cfg.days.length} días/semana, ${prev.cfg.perDay} sesión${prev.cfg.perDay===1?"":"es"} al día). Las hechas y las creadas a mano no se tocan. Nueva fecha de fin: ${fmtDate(prev.newEnd)} (antes: ${fmtDate(prev.oldEnd)}). ¿Recolocar?`,
+    "Recolocar mi plan",doReplan);
+}
+function setExamTarget(){
+  const exam=($("#paceExam")||{}).value||"";
+  const buffer=parseInt(($("#paceBuffer")||{}).value);
+  S.planCfg={...(planCfg()||{days:[0,1,2,3,4],perDay:1,time:""}),
+    examDate:exam,bufferWeeks:isNaN(buffer)?2:buffer};
+  delete S.planCfg.inferred;
+  save(); renderCalendario();
+  toast(exam?"🎯 Fecha objetivo guardada.":"Fecha objetivo borrada.");
+}
+function planPaceHtml(){
+  const cfg=planCfg(), pend=pendingGenerated();
+  if(!cfg||!pend.length)return "";
+  const prev=replanPreview();
+  const end=pend.map(e=>e.date).sort().slice(-1)[0];
+  const exam=cfg.examDate||"", buffer=cfg.bufferWeeks??2;
+  let pace="";
+  if(exam){
+    const limit=dateOf(exam); limit.setDate(limit.getDate()-buffer*7);
+    const limitIso=isoOf(limit);
+    const weeksLeft=Math.max(0,(dateOf(limitIso)-dateOf(today()))/(7*864e5));
+    const need=weeksLeft>0?Math.ceil(pend.length/weeksLeft):pend.length;
+    const have=cfg.days.length*cfg.perDay;
+    pace=prev.newEnd<=limitIso
+      ?`<span class="chip olive">✅ Llegas: fin el ${fmtDate(prev.newEnd)}, con colchón hasta el ${fmtDate(limitIso)}</span>`
+      :`<span class="chip terra">⚠️ A este ritmo no llegas: necesitas unas ${need} sesiones/semana y tu plan da ${have}. Sube días, sesiones al día o páginas por sesión.</span>`;
+  }
+  return `<div class="panel" style="margin-bottom:16px">
+    <h2 class="serif" style="margin-top:0">🧭 Ritmo y recolocación</h2>
+    <p class="sub">${pend.length} sesiones automáticas pendientes · fin previsto: <b>${fmtDate(end)}</b>
+    ${prev.overdue?` · <b>${prev.overdue} atrasada${prev.overdue===1?"":"s"}</b>: si recolocas hoy, terminas el <b>${fmtDate(prev.newEnd)}</b>.`
+      :" · sin atrasos. Si un día fallas, recoloca y el plan se redistribuye solo."}</p>
+    ${pace?`<p style="margin:0 0 12px">${pace}</p>`:""}
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end">
+      <button class="btn ${prev.overdue?"primary":""}" onclick="askReplan()">🔁 Recolocar mi plan desde hoy</button>
+      <label style="font-weight:800;font-size:13.5px">Fecha objetivo (examen)<br>
+        <input type="date" id="paceExam" value="${exam}" style="margin-top:6px;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--card)"></label>
+      <label style="font-weight:800;font-size:13.5px">Colchón<br>
+        <select id="paceBuffer" style="margin-top:6px">${[0,1,2,3,4].map(n=>`<option value="${n}" ${n===buffer?"selected":""}>${n} sem.</option>`).join("")}</select></label>
+      <button class="btn small" onclick="setExamTarget()">Guardar objetivo</button>
+    </div>
+  </div>`;
+}
+
 function openEventForm(id,presetDate){
   const e=id?planEvents().find(x=>x.id===id):null;
   const date=e?e.date:(presetDate||today());
@@ -2001,6 +2105,7 @@ function mergeStates(local,remote){
     const l=(local.temaSteps||{})[k]||{}, r=(remote.temaSteps||{})[k]||{};
     out.temaSteps[k]={...r,...l,apartados:{...(r.apartados||{}),...(l.apartados||{})}};
   });
+  out.planCfg=local.planCfg||remote.planCfg||null;
   out.lastTema=local.lastTema||remote.lastTema;
   out.lastPage=local.lastPage||remote.lastPage;
   out.updatedAt=Math.max(local.updatedAt||0,remote.updatedAt||0);
