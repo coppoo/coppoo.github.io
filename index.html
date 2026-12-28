@@ -1287,6 +1287,164 @@ function startTemaTest(id,practice){
   view={name:"tests",tema:null,tab:"lectura",page:1,allPages:true,fresh:true,scrollToPage:null};
   render(); window.scrollTo(0,0); startTestTimer();
 }
+
+/* ================= Minijuegos ================= */
+let G=null; // estado del minijuego en curso
+const GAME_DEFS={
+  vf:{icon:"⚡",name:"Verdadero o falso contrarreloj",rounds:20,secs:10,lives:3,
+      desc:"Una respuesta aparece: ¿es la correcta? Decide antes de que se acabe el tiempo."},
+  detalle:{icon:"🔎",name:"Caza el detalle",rounds:15,secs:15,lives:3,
+      desc:"Dos respuestas casi idénticas y solo una es correcta. Encuentra el detalle que las separa."},
+  clasifica:{icon:"🗂",name:"¿De qué tema es?",rounds:12,secs:20,lives:3,
+      desc:"Un fragmento literal de tu temario: clasifícalo en su tema entre tres opciones."}
+};
+function gamePool(){
+  const all=[];
+  TEMAS.forEach(t=>{(QUESTIONS[t.id]||[]).forEach((q,qi)=>all.push({...q,tema:t.id,qi}));});
+  const st=qstats();
+  const weak=all.filter(q=>{const e=st[q.tema+"|"+q.qi];
+    return e&&(e.err>0||e.blank>0)&&e.streak<2;});
+  // mitad de tus errores pendientes, mitad mezcla general
+  return shuffle([...shuffle(weak).slice(0,10),...shuffle(all)]);
+}
+function startGame(kind){
+  const def=GAME_DEFS[kind];
+  const seen=new Set(),rounds=[];
+  for(const q of gamePool()){
+    const k=q.tema+"|"+q.qi;
+    if(seen.has(k))continue; seen.add(k);
+    if(kind==="vf"){
+      const shown=Math.random()<0.5?q.correct:shuffle([0,1,2,3].filter(i=>i!==q.correct))[0];
+      rounds.push({q,shown,isTrue:shown===q.correct});
+    }else if(kind==="detalle"){
+      const wrong=shuffle([0,1,2,3].filter(i=>i!==q.correct))[0];
+      rounds.push({q,opts:shuffle([q.correct,wrong])});
+    }else{
+      const t=temaById(q.tema);
+      const others=shuffle(TEMAS.filter(x=>x.b===t.b&&x.id!==t.id)).slice(0,2);
+      rounds.push({q,opts:shuffle([t,...others])});
+    }
+    if(rounds.length>=def.rounds)break;
+  }
+  G={kind,def,rounds,i:0,score:0,streak:0,best:0,lives:def.lives,answered:false,ok:0,timer:null,left:def.secs};
+  renderGame();
+}
+function gameHud(){
+  return `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px">
+    <span class="chip">${G.def.icon} ${G.def.name}</span>
+    <span class="chip olive">Ronda ${Math.min(G.i+1,G.rounds.length)} de ${G.rounds.length}</span>
+    <span class="chip">${"❤️".repeat(Math.max(G.lives,0))}${"🖤".repeat(Math.max(G.def.lives-G.lives,0))}</span>
+    <span class="chip">🔥 Racha ${G.streak}</span>
+    <span class="chip">⭐ ${G.score} puntos</span>
+    <span style="margin-left:auto;display:flex;gap:8px;align-items:center">
+      <b id="gameTimer" style="font-size:18px">⏱ ${G.left}s</b>
+      <button class="btn small" onclick="quitGame()">✕ Salir</button></span></div>
+  <div class="bar" style="margin-bottom:16px"><i id="gameBar" style="width:100%;transition:width 1s linear"></i></div>`;
+}
+function renderGame(){
+  clearInterval(G&&G.timer);
+  if(G.i>=G.rounds.length||G.lives<=0)return renderGameEnd();
+  const r=G.rounds[G.i],q=r.q,t=temaById(q.tema);
+  G.answered=false; G.left=G.def.secs;
+  let body="";
+  if(G.kind==="vf"){
+    body=`<p class="sub" style="margin:0 0 6px">${esc(q.stem)}</p>
+      <div class="panel" style="background:var(--paper2);margin-bottom:16px">
+        <p style="font-size:19px;font-weight:700;margin:0">«${esc(q.options[r.shown])}»</p></div>
+      <p style="font-weight:800;margin:0 0 12px">¿Es la respuesta correcta?</p>
+      <div style="display:flex;gap:12px">
+        <button class="btn primary" style="flex:1;padding:16px;font-size:17px" onclick="answerGame(true)">✅ Verdadero</button>
+        <button class="btn" style="flex:1;padding:16px;font-size:17px" onclick="answerGame(false)">❌ Falso</button>
+      </div>`;
+  }else if(G.kind==="detalle"){
+    body=`<p style="font-size:18px;font-weight:700;margin:0 0 14px">${esc(q.stem)}</p>
+      <div style="display:grid;gap:12px">
+      ${r.opts.map(oi=>`<button class="opt" style="text-align:left;padding:16px;font-size:16px" onclick="answerGame(${oi})">${esc(q.options[oi])}</button>`).join("")}
+      </div>`;
+  }else{
+    body=`<p style="font-weight:800;margin:0 0 10px">Este fragmento literal, ¿de qué tema es?</p>
+      <div class="panel" style="background:var(--paper2);margin-bottom:16px">
+        <p style="font-size:16.5px;margin:0">«${esc(q.just)}»</p></div>
+      <div style="display:grid;gap:12px">
+      ${r.opts.map(x=>`<button class="opt" style="text-align:left;padding:14px 16px;font-size:15.5px" onclick="answerGame('${x.id}')">
+        <b>Tema ${x.n}</b> · ${esc(x.short)}</button>`).join("")}
+      </div>`;
+  }
+  $("#app").innerHTML=`<div class="qcard">${gameHud()}
+    <p class="sub" style="margin:0 0 10px">${t?`Tema ${t.n} · ${esc(t.short)}`:""}</p>
+    ${body}<div id="gameFeedback"></div></div>`;
+  window.scrollTo(0,0);
+  G.timer=setInterval(()=>{
+    G.left--;
+    const el=document.getElementById("gameTimer"),bar=document.getElementById("gameBar");
+    if(el)el.textContent="⏱ "+Math.max(G.left,0)+"s";
+    if(bar)bar.style.width=Math.max(G.left/G.def.secs*100,0)+"%";
+    if(G.left<=0){clearInterval(G.timer);answerGame(null);}
+  },1000);
+}
+function answerGame(pick){
+  if(!G||G.answered)return;
+  G.answered=true; clearInterval(G.timer);
+  const r=G.rounds[G.i],q=r.q;
+  let ok=false;
+  if(G.kind==="vf")ok=pick===r.isTrue;
+  else if(G.kind==="detalle")ok=pick===q.correct;
+  else ok=pick===q.tema;
+  if(ok){
+    G.ok++; G.streak++; G.best=Math.max(G.best,G.streak);
+    G.score+=100+Math.max(G.left,0)*10+(G.streak>=3?50:0);
+  }else{G.streak=0; G.lives--;}
+  recordQStats([q],[pick===null?null:(ok?q.correct:(q.correct+1)%4)]);
+  save();
+  const t=temaById(q.tema);
+  const correctText=G.kind==="clasifica"
+    ?`Tema ${t.n} · ${esc(t.short)}`:`«${esc(q.options[q.correct])}»`;
+  const fb=document.getElementById("gameFeedback");
+  if(fb)fb.innerHTML=`<div class="panel" style="margin-top:16px;border-color:${ok?"#9db56e":"#d99a7a"}">
+    <p style="margin:0 0 8px;font-size:17px"><b>${pick===null?"⏰ ¡Tiempo!":ok?"🎉 ¡Correcto!":"💥 No era esa."}</b>
+    ${ok?"":"La correcta: "+correctText}</p>
+    <p class="sub" style="margin:0">«${esc(q.just)}» <span class="chip">pág. ${q.page} del PDF</span></p>
+    <button class="btn primary" style="margin-top:14px" onclick="nextGameRound()">
+      ${G.lives<=0?"Ver resultado":G.i+1>=G.rounds.length?"Ver resultado":"Siguiente ronda →"}</button>
+  </div>`;
+  document.querySelectorAll("#app .opt,#app .btn.primary").forEach(b=>{
+    if(!b.textContent.includes("Siguiente")&&!b.textContent.includes("resultado"))b.disabled=true;});
+}
+function nextGameRound(){G.i++;renderGame();}
+function quitGame(){clearInterval(G&&G.timer);G=null;go("tests");}
+function renderGameEnd(){
+  clearInterval(G.timer);
+  const total=G.i+(G.lives<=0?1:0);
+  const played=Math.min(total,G.rounds.length);
+  $("#app").innerHTML=`<div class="qcard" style="text-align:center">
+    <div style="font-size:56px">${G.lives>0?"🏆":"🎮"}</div>
+    <h2 class="serif" style="font-size:32px;margin:8px 0">${G.lives>0?"¡Partida completada!":"Fin de la partida"}</h2>
+    <p class="sub">${G.def.icon} ${G.def.name}</p>
+    <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:18px 0">
+      <span class="chip olive">⭐ ${G.score} puntos</span>
+      <span class="chip">✅ ${G.ok} de ${played} aciertos</span>
+      <span class="chip">🔥 Mejor racha ${G.best}</span>
+    </div>
+    <p class="sub">Lo que hayas fallado ha entrado en tu banco de errores y volverá en el Test del día.</p>
+    <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:16px">
+      <button class="btn primary" onclick="startGame('${G.kind}')">🔁 Otra partida</button>
+      <button class="btn" onclick="quitGame()">Volver a Tests</button>
+    </div></div>`;
+  window.scrollTo(0,0);
+}
+function gamesPanelHtml(){
+  return `<div class="panel" style="margin-bottom:16px">
+    <h2 class="serif" style="margin-top:0">🎮 Minijuegos</h2>
+    <p class="sub">Sesiones cortas con vidas, racha y contrarreloj, construidas con tus preguntas y citas literales. La mitad de cada partida sale de tu banco de errores, y lo que falles vuelve a él.</p>
+    <div style="display:grid;gap:12px">
+    ${Object.entries(GAME_DEFS).map(([kind,d])=>`
+      <div class="cardrow"><div style="flex:1">
+        <b>${d.icon} ${d.name}</b>
+        <p>${d.desc} ${d.rounds} rondas · ${d.secs}s por ronda · ${d.lives} vidas.</p>
+      </div><button class="btn primary" onclick="startGame('${kind}')">Jugar</button></div>`).join("")}
+    </div></div>`;
+}
+
 function renderTests(){
   syncRoute();
   if(T)return renderTestRunner();
@@ -1353,6 +1511,7 @@ function renderTests(){
     </div>
   </div>
 
+  ${gamesPanelHtml()}
   <div class="panel">
     <h2 class="serif" style="margin-top:0">🎯 Simulacro personalizado</h2>
     <p class="sub">Elige temas y número de preguntas. Cada tema aporta hasta 15 preguntas de su banco. El reloj da 1 minuto por pregunta desde que pulses empezar.</p>
