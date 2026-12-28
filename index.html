@@ -90,6 +90,18 @@ html[data-theme="dark"] .hist-stat.err{color:#ffb59b;border-color:#7a4632}
 .hist-direct strong{font-family:Georgia,serif;font-size:25px;line-height:1.1}
 .hist-direct span{color:var(--muted);font-size:13px}
 .two{display:grid;grid-template-columns:1.5fr 1fr;gap:14px;align-items:start}
+/* Ruta guiada del tema */
+.step{display:flex;gap:16px;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:20px;box-shadow:var(--shadow);margin-bottom:12px}
+.step .num{flex:0 0 auto;width:42px;height:42px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:17px;background:var(--paper2);color:var(--muted)}
+.step.done .num{background:var(--olive);color:#fff}
+.step h3{margin:2px 0 6px;font-size:19px}
+.step p{margin:0 0 12px;color:var(--muted);line-height:1.55;font-size:14.5px}
+.ap-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 0;border-bottom:1px dashed var(--line)}
+.ap-row:last-child{border:0}
+.ap-row .grow{flex:1;min-width:200px}
+.ap-check{width:26px;height:26px;border-radius:8px;border:1.5px solid var(--line);background:var(--card);color:#fff;font-weight:900;flex:0 0 auto}
+.ap-check.on{background:var(--olive);border-color:var(--olive)}
+
 /* Hoy / dominio */
 .hoy-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin:16px 0 6px}
 .hoy-card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:20px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:8px}
@@ -333,7 +345,7 @@ let T = null;        // test en curso
 let review = null;   // repaso de tarjetas
 let customSel = new Set();
 
-function blankState(){return {status:{},pagesRead:{},notes:{},highlights:[],cards:[],tests:[],activity:[],lastTema:null,lastPage:1,planEvents:[],paraMarks:{},annotations:[],qstats:{},dailyDone:{},updatedAt:0};}
+function blankState(){return {status:{},pagesRead:{},notes:{},highlights:[],cards:[],tests:[],activity:[],lastTema:null,lastPage:1,planEvents:[],paraMarks:{},annotations:[],qstats:{},dailyDone:{},temaSteps:{},updatedAt:0};}
 function loadState(){
   try{const s=JSON.parse(localStorage.getItem(LS)); if(s&&typeof s==="object")return Object.assign(blankState(),s);}catch(e){}
   const s=blankState();
@@ -435,7 +447,7 @@ function parseRoute(hash){
   if(parts[0]==="buscar")return {...base,name:"search",query:q.get("q")||""};
   if(parts[0]==="tema"&&temaById(parts[1])){
     const t=temaById(parts[1]);
-    const tab=["lectura","esquema","test"].includes(parts[2])?parts[2]:"lectura";
+    const tab=["ruta","lectura","esquema","test"].includes(parts[2])?parts[2]:"lectura";
     const page=Math.min(t.pages,Math.max(1,parseInt(q.get("pagina"))||1));
     const para=q.has("para")?Math.max(0,parseInt(q.get("para"))||0):null;
     return {...base,name:"tema",tema:t.id,tab,page,para,
@@ -556,22 +568,24 @@ function dailyTestPlan(){
   }
   return {qs:shuffle(qs),errores,otras:qs.length-errores};
 }
-function startDailyTest(){
+function startDailyTest(practice){
   const plan=dailyTestPlan();
   if(!plan.qs.length){toast("No hay preguntas disponibles para el Test del día.");return;}
-  T={title:"Test del día",label:"Test del día",tema:null,daily:true,
+  T={title:"Test del día"+(practice?" · práctica":""),label:"Test del día",tema:null,daily:true,practice:!!practice,
      qs:plan.qs,answers:Array(plan.qs.length).fill(null),i:0,finished:false,
-     deadline:Date.now()+plan.qs.length*60*1000};
+     revealed:Array(plan.qs.length).fill(false),
+     deadline:practice?null:Date.now()+plan.qs.length*60*1000};
   view={name:"tests",tema:null,tab:"lectura",page:1,allPages:true,fresh:true,scrollToPage:null};
   render(); window.scrollTo(0,0); startTestTimer();
 }
-function startErrorReview(){
+function startErrorReview(practice){
   const pend=pendingErrors().slice(0,20);
   if(!pend.length){toast("No tienes errores pendientes. 🎉");return;}
   const qs=shuffle(pend.map(questionOf).filter(Boolean));
-  T={title:`Repaso de errores (${qs.length})`,label:"Repaso de errores",tema:null,
+  T={title:`Repaso de errores (${qs.length})${practice?" · práctica":""}`,label:"Repaso de errores",tema:null,practice:!!practice,
      qs,answers:Array(qs.length).fill(null),i:0,finished:false,
-     deadline:Date.now()+qs.length*60*1000};
+     revealed:Array(qs.length).fill(false),
+     deadline:practice?null:Date.now()+qs.length*60*1000};
   view={name:"tests",tema:null,tab:"lectura",page:1,allPages:true,fresh:true,scrollToPage:null};
   render(); window.scrollTo(0,0); startTestTimer();
 }
@@ -798,16 +812,19 @@ function renderTema(){
     ${Object.keys(STATUS).map(k=>`<button class="btn small ${st===k?"dark":""}" onclick="setStatus('${t.id}','${k}')">${STATUS[k]}</button>`).join("")}
   </div>
   <div class="tabs">
+    <button class="${view.tab==="ruta"?"on":""}" onclick="setTemaTab('ruta')">🧭 Ruta</button>
     <button class="${view.tab==="lectura"?"on":""}" onclick="setTemaTab('lectura')">📖 Lectura</button>
     <button class="${view.tab==="esquema"?"on":""}" onclick="setTemaTab('esquema')">🗂 Esquema</button>
     <button class="${view.tab==="test"?"on":""}" onclick="setTemaTab('test')">✏️ Test del tema</button>
   </div>`;
-  if(view.tab==="lectura")h+=lecturaHtml(t);
+  if(view.tab==="ruta")h+=rutaHtml(t);
+  else if(view.tab==="lectura")h+=lecturaHtml(t);
   else if(view.tab==="esquema")h+=`<div class="panel"><h2 class="serif" style="margin-top:0">Esquema del Tema ${t.n}</h2>
     <p class="sub">Estructura literal de apartados del documento, con la página del PDF de cada uno. Pulsa un apartado para leerlo.</p>${esquemaHtml(t)}</div>`;
   else h+=`<div class="panel"><h2 class="serif" style="margin-top:0">Test del Tema ${t.n}</h2>
-    <p class="sub">10 preguntas al estilo del examen oficial del INAP, elegidas al azar de un banco de 15 de este tema. Tiempo: 10 minutos, a razón de 1 minuto por pregunta, desde que pulses empezar. Corrección oficial: cada error resta 1/3 de acierto y el blanco no penaliza. Cada respuesta se justifica con la cita literal del temario y su página.</p>
-    <button class="btn primary" onclick="startTemaTest('${t.id}')">Empezar el test (10 preguntas)</button>
+    <p class="sub">10 preguntas al estilo del examen oficial del INAP, elegidas al azar de un banco de 15 de este tema. <b>Modo examen:</b> 10 minutos y corrección al final, como el oficial (error −1/3, blanco no penaliza). <b>Modo práctica:</b> sin reloj, corrección inmediata con la cita literal y botón «No lo sé». En ambos, lo que falles va a tu banco de errores.</p>
+    <button class="btn primary" onclick="startTemaTest('${t.id}')">Modo examen (10 preguntas)</button>
+    <button class="btn" onclick="startTemaTest('${t.id}',true)">Modo práctica</button>
     ${testHistoryHtml(t.id)}</div>`;
   $("#app").innerHTML=h;
   if(view.tab==="lectura"){
@@ -844,6 +861,89 @@ function testHistoryHtml(temaId){
   if(!hist.length)return "";
   return `<h3 class="serif">Tus últimos resultados en este tema</h3><ul class="activity">${
     hist.map(x=>`<li><b>${x.ok}/${x.total}</b> (${Math.round(x.ok/x.total*100)}%)<time>${fmtDate(x.date)}</time></li>`).join("")}</ul>`;
+}
+
+/* ================= ruta guiada del tema ================= */
+function temaSteps(id){
+  S.temaSteps=S.temaSteps||{};
+  return S.temaSteps[id]||(S.temaSteps[id]={apartados:{}});
+}
+function apartadosOf(t){
+  const heads=headingsOf(t).filter(h=>h.lvl===1);
+  const list=(heads.length>=2?heads:headingsOf(t));
+  return list.map((h,i)=>{
+    const next=list[i+1];
+    const endPage=next?Math.max(h.page,next.page-1):t.pages;
+    const pages=[];for(let p=h.page;p<=endPage;p++)pages.push(p);
+    const read=pages.filter(p=>(S.pagesRead[t.id]||[]).includes(p)).length;
+    const qs=QUESTIONS[t.id].map((q,qi)=>({...q,tema:t.id,qi}))
+      .filter(q=>q.page>=h.page&&q.page<=(next?next.page:t.pages+1));
+    return {...h,endPage,pages,read,qs,key:h.page+"-"+h.idx};
+  });
+}
+function toggleApartado(id,key){
+  const st=temaSteps(id); st.apartados=st.apartados||{};
+  st.apartados[key]=!st.apartados[key];
+  save(); renderTema();
+}
+function toggleTemaStep(id,key){
+  const st=temaSteps(id); st[key]=st[key]?null:today();
+  save(); renderTema();
+}
+function startApartadoCheck(id,ai){
+  const t=temaById(id), ap=apartadosOf(t)[ai];
+  if(!ap||!ap.qs.length){toast("Este apartado no tiene preguntas en el banco.");return;}
+  const qs=shuffle(ap.qs).slice(0,3);
+  T={title:`Comprobar · Tema ${t.n} · ${ap.txt}`,label:`Comprobar Tema ${t.n}`,tema:id,practice:true,
+     qs,answers:Array(qs.length).fill(null),i:0,finished:false,
+     revealed:Array(qs.length).fill(false),deadline:null};
+  view={name:"tests",tema:null,tab:"lectura",page:1,allPages:true,fresh:true,scrollToPage:null};
+  render(); window.scrollTo(0,0);
+}
+function rutaHtml(t){
+  const st=temaSteps(t.id), aps=apartadosOf(t);
+  const apDone=aps.filter(ap=>(st.apartados||{})[ap.key]||ap.read===ap.pages.length).length;
+  const dom=temaDominio(t.id);
+  const examen=S.tests.find(x=>x.tema===t.id&&!String(x.label).includes("práctica")&&!String(x.label).startsWith("Comprobar"));
+  const cardsTema=S.cards.filter(c=>c.tema===t.id);
+  const steps=[
+    {done:!!st.esquema,title:"Mira el esquema",
+     desc:"La estructura literal del tema en un vistazo: qué apartados hay y en qué orden caen.",
+     btn:`<button class="btn small" onclick="setTemaTab('esquema')">Ver esquema</button>
+          <button class="btn small" onclick="toggleTemaStep('${t.id}','esquema')">${st.esquema?"Desmarcar":"Marcar hecho"}</button>`},
+    {done:aps.length>0&&apDone===aps.length,title:"Lee por apartados y comprueba",
+     desc:`${apDone}/${aps.length} apartados hechos. Lee cada uno y pulsa «Comprobar» para responder 2-3 preguntas de ese trozo en modo práctica.`,
+     btn:""},
+    {done:!!st.practica,title:"Test del tema en modo práctica",
+     desc:"10 preguntas con corrección inmediata y la cita literal en cada una. Sin reloj: es para aprender.",
+     btn:`<button class="btn small" onclick="startTemaTest('${t.id}',true)">Modo práctica</button>`},
+    {done:!!examen,title:"Test del tema en modo examen",
+     desc:examen?`Último intento: ${examen.ok}/${examen.total} el ${fmtDate(examen.date)}${dom.pct!==null?` · dominio del tema: ${dom.pct}%`:""}.`
+       :"10 preguntas, 10 minutos y corrección al final, como el oficial.",
+     btn:`<button class="btn small primary" onclick="startTemaTest('${t.id}')">Modo examen</button>`},
+    {done:dom.seen>0&&dom.pendientes===0,title:"Cierra tus errores del tema",
+     desc:dom.pendientes?`Te quedan ${dom.pendientes} preguntas falladas de este tema en el banco de errores.`
+       :dom.seen?"Sin errores pendientes de este tema. 🎉":"Cuando falles preguntas de este tema, aparecerán aquí hasta que las domines.",
+     btn:dom.pendientes?`<button class="btn small" onclick="startErrorReview(true)">Repasar en práctica</button>`:""},
+  ];
+  const doneN=steps.filter(s=>s.done).length;
+  return `<div class="panel" style="margin-bottom:16px">
+    <h2 class="serif" style="margin-top:0">🧭 Ruta del Tema ${t.n}</h2>
+    <p class="sub">El tema en cinco pasos, en orden. Puedes saltar entre ellos: la ruta solo te dice dónde vas. ${doneN}/5 pasos hechos${cardsTema.length?` · ${cardsTema.length} tarjeta${cardsTema.length===1?"":"s"} de este tema`:""}.</p>
+    <div class="bar"><i style="width:${doneN/5*100}%"></i></div>
+  </div>
+  ${steps.map((s,i)=>`<div class="step ${s.done?"done":""}">
+    <div class="num">${s.done?"✓":i+1}</div>
+    <div style="flex:1;min-width:0"><h3>${s.title}</h3><p>${s.desc}</p>
+    ${i===1?aps.map((ap,ai)=>{
+      const done=(st.apartados||{})[ap.key]||ap.read===ap.pages.length;
+      return `<div class="ap-row">
+        <button class="ap-check ${done?"on":""}" title="${done?"Hecho":"Marcar hecho"}" onclick="toggleApartado('${t.id}','${ap.key}')">${done?"✓":""}</button>
+        <span class="grow"><b>${esc(ap.txt)}</b><br><small style="color:var(--muted)">p. ${ap.page}${ap.endPage>ap.page?"–"+ap.endPage:""} del PDF · ${ap.read}/${ap.pages.length} páginas leídas</small></span>
+        <button class="btn small" onclick="jumpToPara('${t.id}',${ap.page},${ap.idx})">Leer</button>
+        ${ap.qs.length?`<button class="btn small" onclick="startApartadoCheck('${t.id}',${ai})">Comprobar (${Math.min(3,ap.qs.length)})</button>`:""}
+      </div>`;}).join("")||`<p>Este documento no tiene apartados claros: léelo entero en la pestaña Lectura.</p>`:""}
+    ${s.btn}</div></div>`).join("")}`;
 }
 
 /* ================= lectura ================= */
@@ -1063,11 +1163,13 @@ function renderEsquemas(){
 
 /* ================= tests ================= */
 function shuffle(a){a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
-function startTemaTest(id){
+function startTemaTest(id,practice){
   const t=temaById(id);
   const qs=shuffle(QUESTIONS[id].map((q,qi)=>({...q,tema:id,qi}))).slice(0,10);
-  T={title:`Test del Tema ${t.n} · ${t.short}`,label:`Tema ${t.n}`,tema:id,qs,answers:Array(qs.length).fill(null),i:0,finished:false,
-     deadline:Date.now()+qs.length*60*1000};
+  T={title:`Test del Tema ${t.n} · ${t.short}${practice?" · práctica":""}`,label:`Tema ${t.n}${practice?" (práctica)":""}`,tema:id,qs,
+     answers:Array(qs.length).fill(null),i:0,finished:false,practice:!!practice,
+     revealed:Array(qs.length).fill(false),
+     deadline:practice?null:Date.now()+qs.length*60*1000};
   view={name:"tests",tema:null,tab:"lectura",page:1,allPages:true,fresh:true,scrollToPage:null};
   render(); window.scrollTo(0,0); startTestTimer();
 }
@@ -1084,12 +1186,14 @@ function renderTests(){
       <h3>${(S.dailyDone||{})[today()]?`Hecho hoy: ${(S.dailyDone||{})[today()].ok}/${(S.dailyDone||{})[today()].total}`:"10 preguntas, 10 minutos"}</h3>
       <p>${dueErrors().length?`${dueErrors().length} errores que vuelven hoy, mezclados con tus temas flojos.`:"Errores que tocan hoy + preguntas de tus temas flojos."}</p>
       <button class="btn primary" onclick="startDailyTest()">${(S.dailyDone||{})[today()]?"Repetir el Test del día":"Hacer el Test del día"}</button>
+      <button class="btn" onclick="startDailyTest(true)">En modo práctica</button>
     </div>
     <div class="hoy-card">
       <span class="k">🔁 Banco de errores</span>
       <h3>${pendingErrors().length?`${pendingErrors().length} pendiente${pendingErrors().length===1?"":"s"}`:"Sin errores 🎉"}</h3>
       <p>Ordenados por lo que más veces has fallado. Salen al acertarlos dos veces seguidas.</p>
-      ${pendingErrors().length?`<button class="btn" onclick="startErrorReview()">Repasar mis errores</button>`:""}
+      ${pendingErrors().length?`<button class="btn" onclick="startErrorReview()">Repasar mis errores</button>
+      <button class="btn" onclick="startErrorReview(true)">En modo práctica</button>`:""}
     </div>
   </div>
 
@@ -1114,6 +1218,8 @@ function renderTests(){
     <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
       <label style="font-weight:800">Preguntas
         <select id="customN" style="margin-left:8px">${[10,20,30,40,50].map(n=>`<option ${n===30?"selected":""}>${n}</option>`).join("")}</select></label>
+      <label style="font-weight:800">Modo
+        <select id="customMode" style="margin-left:8px"><option value="examen">Examen (con reloj)</option><option value="practica">Práctica (corrección inmediata)</option></select></label>
       <button class="btn small" onclick="customSel=new Set(TEMAS.map(t=>t.id));renderTests()">Seleccionar todos</button>
       <button class="btn small" onclick="customSel.clear();renderTests()">Limpiar</button>
       <span class="chip olive">${customSel.size} tema${customSel.size===1?"":"s"} · máximo ${poolMax} preguntas</span>
@@ -1169,15 +1275,19 @@ function startCustomTest(){
   const qs=pool.slice(0,Math.min(wanted,pool.length));
   if(qs.length<wanted)toast(`Con esos temas el máximo es ${pool.length} preguntas: simulacro de ${qs.length}.`);
   const names=[...customSel].map(id=>"Tema "+temaById(id).n).join(", ");
-  T={title:`Simulacro personalizado (${qs.length} preguntas)`,label:"Simulacro: "+names,tema:null,
-     qs,answers:Array(qs.length).fill(null),i:0,finished:false,
-     deadline:Date.now()+qs.length*60*1000};
+  const practice=(document.getElementById("customMode")||{}).value==="practica";
+  T={title:`Simulacro personalizado (${qs.length} preguntas)${practice?" · práctica":""}`,label:"Simulacro: "+names,tema:null,
+     qs,answers:Array(qs.length).fill(null),i:0,finished:false,practice,
+     revealed:Array(qs.length).fill(false),
+     deadline:practice?null:Date.now()+qs.length*60*1000};
   renderTests(); window.scrollTo(0,0); startTestTimer();
 }
 function renderTestRunner(){
   if(T.finished)return renderTestResults();
   const q=T.qs[T.i], t=temaById(q.tema);
-  const answered=T.answers.filter(a=>a!==null).length;
+  const answered=T.practice?T.revealed.filter(Boolean).length:T.answers.filter(a=>a!==null).length;
+  const revealed=T.practice&&T.revealed[T.i];
+  const mine=T.answers[T.i];
   $("#app").innerHTML=`
   <button class="btn small" style="color:#8f3a1d;border-color:#efc4b2" onclick="askConfirm('¿Abandonar el test? Se perderán las respuestas y no se guardará en el historial.','Abandonar Test',()=>{stopTestTimer();T=null;renderTests();toast('Test abandonado.');})">✕ Abandonar Test</button>
   <h1 class="serif" style="font-size:32px;margin:16px 0 4px">${esc(T.title)}</h1>
@@ -1187,8 +1297,12 @@ function renderTestRunner(){
     <span class="chip terra">${BLOQUES[t.b]} · Tema ${t.n} · ${esc(t.short)}</span>
     <h2 class="serif" style="font-size:22px;line-height:1.45;margin:12px 0 6px">${esc(q.stem)}</h2>
     <div class="opts">${q.options.map((o,i)=>`
-      <button class="opt ${T.answers[T.i]===i?"sel":""}" onclick="answerQ(${i})">
-        <span class="letter">${"ABCD"[i]}</span><span>${esc(o)}</span></button>`).join("")}</div>
+      <button class="opt ${revealed?(i===q.correct?"good":(i===mine?"bad":"")):(T.answers[T.i]===i?"sel":"")}" ${revealed?"disabled":""} onclick="answerQ(${i})">
+        <span class="letter">${"ABCD"[i]}</span><span>${esc(o)}${revealed&&i===q.correct?" ✓":revealed&&i===mine?" ← tu respuesta":""}</span></button>`).join("")}</div>
+    ${T.practice&&!revealed?`<button class="btn" style="margin-bottom:14px" onclick="dontKnow()">🤷 No lo sé</button>`:""}
+    ${revealed?`<div class="just" style="margin:0 0 16px"><b>${mine===null?"🤷 En blanco: así no resta, y queda en tu banco de errores.":mine===q.correct?"✅ Correcto.":"❌ No: la correcta es la "+"ABCD"[q.correct]+"."}</b><br>
+      <b>Fundamento en tu temario</b> (Tema ${t.n}, página ${q.page} del PDF): «${esc(q.just.replace(/[\uF0B7•]/g,"·").replace(/\s+/g," ").trim())}»
+      <div style="margin-top:10px"><button class="btn small" onclick="goToQuestionSource(${T.i})">Ver en el temario, en su párrafo</button></div></div>`:""}
     <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:space-between">
       <button class="btn" ${T.i===0?"disabled":""} onclick="T.i--;renderTests()">← Anterior</button>
       ${T.i<T.qs.length-1
@@ -1197,10 +1311,20 @@ function renderTestRunner(){
     </div>
     <div class="qnav">${T.qs.map((_,i)=>`<button class="${T.answers[i]!==null?"done":""} ${i===T.i?"cur":""}"
       onclick="T.i=${i};renderTests()" title="Ir a la pregunta ${i+1}">${i+1}</button>`).join("")}</div>
-    <p class="sub" style="margin:0">Puedes cambiar cualquier respuesta antes de finalizar. Como en el examen oficial, el error resta 1/3 y el blanco no penaliza: ante la duda, valora si te compensa responder.</p>
+    <p class="sub" style="margin:0">${T.practice?"Modo práctica: corrección inmediata, sin reloj y sin poder cambiar la respuesta. Lo que falles o marques «No lo sé» irá a tu banco de errores."
+      :"Puedes cambiar cualquier respuesta antes de finalizar. Como en el examen oficial, el error resta 1/3 y el blanco no penaliza: ante la duda, valora si te compensa responder."}</p>
   </div>`;
 }
-function answerQ(i){T.answers[T.i]=i;renderTests();}
+function answerQ(i){
+  if(T.practice&&T.revealed[T.i])return;
+  T.answers[T.i]=i;
+  if(T.practice)T.revealed[T.i]=true;
+  renderTests();
+}
+function dontKnow(){
+  if(!T.practice||T.revealed[T.i])return;
+  T.answers[T.i]=null; T.revealed[T.i]=true; renderTests();
+}
 function finishTest(){
   const unanswered=T.answers.filter(a=>a===null).length;
   if(unanswered){askConfirm(`Te quedan ${unanswered} preguntas en blanco. Como en el examen oficial, el blanco no penaliza. ¿Finalizar igualmente?`,'Finalizar y corregir',doFinishTest);return;}
@@ -1217,6 +1341,7 @@ function doFinishTest(){
   S.tests.unshift({date:today(),label:T.label,tema:T.tema,total:T.qs.length,ok:sc.ok,err:sc.err,blank:sc.blank,direct:sc.direct});
   recordQStats(T.qs,T.answers);
   if(T.daily){S.dailyDone=S.dailyDone||{};S.dailyDone[today()]={ok:sc.ok,err:sc.err,blank:sc.blank,total:T.qs.length};}
+  if(T.practice&&T.tema){S.temaSteps=S.temaSteps||{};const st=S.temaSteps[T.tema]||(S.temaSteps[T.tema]={});st.practica=today();}
   logActivity(`Test completado: ${T.label} — ${sc.ok} aciertos, ${sc.err} errores, ${sc.blank} en blanco (directa ${sc.direct}).`);
   save(); renderNav(); renderTests(); window.scrollTo(0,0);
 }
@@ -1871,6 +1996,11 @@ function mergeStates(local,remote){
     out.qstats[k]=!l?r:!r?l:((l.last||"")>(r.last||"")||((l.last||"")===(r.last||"")&&(l.seen||0)>=(r.seen||0))?l:r);
   });
   out.dailyDone=Object.assign({},remote.dailyDone||{},local.dailyDone||{});
+  out.temaSteps={};
+  new Set([...Object.keys(remote.temaSteps||{}),...Object.keys(local.temaSteps||{})]).forEach(k=>{
+    const l=(local.temaSteps||{})[k]||{}, r=(remote.temaSteps||{})[k]||{};
+    out.temaSteps[k]={...r,...l,apartados:{...(r.apartados||{}),...(l.apartados||{})}};
+  });
   out.lastTema=local.lastTema||remote.lastTema;
   out.lastPage=local.lastPage||remote.lastPage;
   out.updatedAt=Math.max(local.updatedAt||0,remote.updatedAt||0);
