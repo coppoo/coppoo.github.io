@@ -565,7 +565,19 @@ function startOficial(year){
 function startPsico(n,practice,tipo){
   let pool=PSICO.map((q,qi)=>({...q,tema:"psico",qi}));
   if(tipo)pool=pool.filter(q=>q.cat===tipo);
-  const qs=shuffle(pool).slice(0,Math.min(n,pool.length));
+  let qs;
+  if(tipo){qs=shuffle(pool).slice(0,Math.min(n,pool.length));}
+  else{ // mezcla de todo: reparto equilibrado entre tipos
+    const byType={};
+    pool.forEach(q=>{(byType[q.cat]=byType[q.cat]||[]).push(q);});
+    Object.values(byType).forEach(shuffle);
+    qs=[];let added=true;
+    while(qs.length<n&&added){added=false;
+      for(const cat of shuffle(Object.keys(byType))){
+        if(byType[cat].length&&qs.length<n){qs.push(byType[cat].pop());added=true;}
+      }}
+    qs=shuffle(qs);
+  }
   T={title:`Psicotécnicos (${qs.length} preguntas)${practice?" · práctica":""}`,
      label:"Psicotécnicos",tema:null,practice:!!practice,qs,
      answers:Array(qs.length).fill(null),i:0,finished:false,
@@ -1312,6 +1324,7 @@ function renderTests(){
       <button class="btn" onclick="startPsico(30,false)">Examen (30 · 30 min)</button>
       <label style="font-weight:800">Tipo
         <select id="psicoTipo" style="margin-left:8px">
+          <option value="">🧩 Mezcla de todo</option>
           <option value="series-num">Series numéricas</option><option value="series-let">Series de letras</option>
           <option value="calculo">Cálculo</option><option value="verbal">Verbal</option>
           <option value="atencion">Atención</option><option value="logica">Lógica</option>
