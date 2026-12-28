@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Coppoo · Tu espacio de estudio AGE C2</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2064%2064%27%3E%3Crect%20width%3D%2764%27%20height%3D%2764%27%20rx%3D%2714%27%20fill%3D%27%23faf6ee%27/%3E%3Ccircle%20cx%3D%2726%27%20cy%3D%2732%27%20r%3D%2717%27%20fill%3D%27%23c2502a%27/%3E%3Ccircle%20cx%3D%2740%27%20cy%3D%2732%27%20r%3D%2717%27%20fill%3D%27%2366793f%27%20fill-opacity%3D%27.82%27/%3E%3C/svg%3E">
-<meta name="theme-color" content="#c2502a">
+<meta name="theme-color" content="#faf6ee">
 <script>try{document.documentElement.dataset.theme=localStorage.getItem("coppoo-theme")||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");}catch(e){document.documentElement.dataset.theme="light";}</script>
 <meta name="description" content="Coppoo: plataforma personal de estudio para el Cuerpo General Auxiliar Administrativo de la AGE (C2). Temario íntegro, esquemas, tests y tarjetas.">
 <style>
@@ -355,7 +355,12 @@ h2.sec{font-size:30px;margin-top:46px}
 .cal-cell{border-radius:14px}
 @media(max-width:760px){
  main{padding-bottom:110px}
- nav.main{position:fixed;left:10px;right:10px;bottom:10px;z-index:70;order:0;width:auto;
+ /* sin backdrop-filter: creaba bloque contenedor y la barra inferior quedaba pegada a la cabecera */
+ header{backdrop-filter:none;-webkit-backdrop-filter:none;background:var(--paper)}
+ .header-in{gap:8px;padding:10px 0}
+ .logo{order:1}.theme-toggle{order:2;margin-left:auto}
+ .searchbox{order:3;flex:1 1 100%}
+ nav.main{position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:70;order:0;width:auto;margin-left:0;
   justify-content:space-between;overflow-x:auto;box-shadow:0 16px 36px rgba(40,30,15,.28);
   background:var(--card);padding:6px}
  nav.main button{padding:9px 12px;font-size:13px;white-space:nowrap}
