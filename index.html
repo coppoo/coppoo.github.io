@@ -90,6 +90,23 @@ html[data-theme="dark"] .hist-stat.err{color:#ffb59b;border-color:#7a4632}
 .hist-direct strong{font-family:Georgia,serif;font-size:25px;line-height:1.1}
 .hist-direct span{color:var(--muted);font-size:13px}
 .two{display:grid;grid-template-columns:1.5fr 1fr;gap:14px;align-items:start}
+/* Hoy / dominio */
+.hoy-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin:16px 0 6px}
+.hoy-card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:20px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:8px}
+.hoy-card .k{font-size:11px;font-weight:800;letter-spacing:.11em;text-transform:uppercase;color:var(--terra)}
+.hoy-card h3{margin:0;font-size:20px;line-height:1.3}
+.hoy-card p{margin:0;color:var(--muted);font-size:14px;line-height:1.55;flex:1}
+.hoy-card.done{border-color:#c9d4a8;background:var(--olive-soft)}
+html[data-theme="dark"] .hoy-card.done{border-color:#55663a}
+.dom-row{display:grid;grid-template-columns:minmax(150px,1.4fr) 2fr auto;gap:12px;align-items:center;padding:9px 0;border-bottom:1px dashed var(--line);font-size:14px}
+.dom-row:last-child{border:0}
+.dom-row .bar i.weak{background:linear-gradient(90deg,#c2502a,#d97b3f)}
+.dom-row .bar i.mid{background:linear-gradient(90deg,#b98a1d,#d9b84a)}
+.weekdots{display:flex;gap:6px;align-items:center}
+.weekdots span{width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;background:var(--paper2);color:var(--muted)}
+.weekdots span.on{background:var(--olive);color:#fff}
+.weekdots span.today{outline:2px solid var(--terra);outline-offset:2px}
+
 /* tema */
 .tabs{display:flex;gap:6px;flex-wrap:wrap;margin:20px 0}
 .tabs button{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:10px 20px;font-weight:800;color:var(--muted)}
@@ -316,7 +333,7 @@ let T = null;        // test en curso
 let review = null;   // repaso de tarjetas
 let customSel = new Set();
 
-function blankState(){return {status:{},pagesRead:{},notes:{},highlights:[],cards:[],tests:[],activity:[],lastTema:null,lastPage:1,planEvents:[],paraMarks:{},annotations:[],updatedAt:0};}
+function blankState(){return {status:{},pagesRead:{},notes:{},highlights:[],cards:[],tests:[],activity:[],lastTema:null,lastPage:1,planEvents:[],paraMarks:{},annotations:[],qstats:{},dailyDone:{},updatedAt:0};}
 function loadState(){
   try{const s=JSON.parse(localStorage.getItem(LS)); if(s&&typeof s==="object")return Object.assign(blankState(),s);}catch(e){}
   const s=blankState();
@@ -365,7 +382,7 @@ function overallProgress(){
 function cardsDue(){return S.cards.filter(c=>c.next<=today());}
 function cardsMastered(){return S.cards.filter(c=>c.reviews>=3&&c.lastGrade==="facil");}
 /* ================= navegación ================= */
-const NAV=[["inicio","Inicio"],["temario","Temario"],["esquemas","Esquemas"],["tests","Tests"],["tarjetas","Tarjetas"],["calendario","Calendario"]];
+const NAV=[["inicio","Hoy"],["temario","Temario"],["esquemas","Esquemas"],["tests","Tests"],["tarjetas","Tarjetas"],["calendario","Calendario"]];
 function renderNav(){
   const active = view.name==="tema" ? "temario" : view.name;
   $("#mainNav").innerHTML=NAV.map(([k,label])=>
@@ -464,42 +481,224 @@ function render(){
     tarjetas:renderTarjetas,calendario:renderCalendario,tema:renderTema,search:renderSearch}[view.name]||renderInicio)();
 }
 
-/* ================= inicio ================= */
+/* ================= Hoy: errores, Test del día y dominio ================= */
+const CAT_LABELS={concepto:"Conceptos",norma:"Norma y artículos",plazo:"Plazos",organo:"Órganos",competencia:"Competencias",composicion:"Composición",funcion:"Funciones",practica:"Práctica de ofimática"};
+function qstats(){return S.qstats||(S.qstats={});}
+function recordQStats(qs,answers){
+  const st=qstats();
+  qs.forEach((q,i)=>{
+    if(q.qi===undefined||!q.tema)return;
+    const k=q.tema+"|"+q.qi;
+    const e=st[k]||(st[k]={tema:q.tema,qi:q.qi,seen:0,ok:0,err:0,blank:0,streak:0,last:null,lastResult:null,due:null});
+    e.seen++; e.last=today();
+    if(answers[i]===null){e.blank++;e.streak=0;e.lastResult="blank";e.due=addDays(1);}
+    else if(answers[i]===q.correct){
+      e.ok++; e.streak=(e.streak||0)+1; e.lastResult="ok";
+      e.due=addDays(e.streak>=2?7:3);
+    }else{e.err++;e.streak=0;e.lastResult="err";e.due=addDays(1);}
+  });
+}
+function questionOf(e){
+  const bank=QUESTIONS[e.tema]||[]; const q=bank[e.qi];
+  return q?{...q,tema:e.tema,qi:e.qi}:null;
+}
+/* Banco de errores: falladas o en blanco que aún no se han acertado dos veces seguidas. */
+function pendingErrors(){
+  return Object.values(qstats())
+    .filter(e=>(e.err+e.blank)>0&&!(e.lastResult==="ok"&&(e.streak||0)>=2)&&questionOf(e))
+    .sort((x,y)=>(y.err-x.err)||(y.blank-x.blank)||String(x.due||"").localeCompare(String(y.due||"")));
+}
+function dueErrors(){return pendingErrors().filter(e=>!e.due||e.due<=today());}
+function temaDominio(id){
+  const es=Object.values(qstats()).filter(e=>e.tema===id);
+  const seen=es.reduce((s,e)=>s+e.seen,0), ok=es.reduce((s,e)=>s+e.ok,0);
+  const err=es.reduce((s,e)=>s+e.err,0), blank=es.reduce((s,e)=>s+e.blank,0);
+  return {vistas:es.length,seen,ok,err,blank,
+    pct:seen?Math.round(ok/seen*100):null,
+    pendientes:pendingErrors().filter(e=>e.tema===id).length};
+}
+function dominioTemas(){
+  return TEMAS.map(t=>({t,d:temaDominio(t.id)}))
+    .filter(x=>x.d.seen>0)
+    .sort((x,y)=>(x.d.pct-y.d.pct)||(y.d.pendientes-x.d.pendientes));
+}
+function dominioTipos(){
+  const m={};
+  Object.values(qstats()).forEach(e=>{
+    const q=questionOf(e); if(!q||!q.cat)return;
+    const c=m[q.cat]||(m[q.cat]={cat:q.cat,seen:0,ok:0,err:0});
+    c.seen+=e.seen;c.ok+=e.ok;c.err+=e.err;
+  });
+  return Object.values(m).filter(c=>c.seen>=3)
+    .map(c=>({...c,pct:Math.round(c.ok/c.seen*100)}))
+    .sort((x,y)=>x.pct-y.pct);
+}
+/* Composición del Test del día: errores que tocan + temas flojos / no vistas. */
+function dailyTestPlan(){
+  const due=dueErrors();
+  const qs=[], used=new Set();
+  due.slice(0,10).forEach(e=>{qs.push(questionOf(e));used.add(e.tema+"|"+e.qi);});
+  const errores=qs.length;
+  if(qs.length<10){
+    const flojos=dominioTemas().slice(0,6).map(x=>x.t.id);
+    const enCurso=TEMAS.filter(t=>["curso","estudiado","repasar"].includes(statusOf(t.id))).map(t=>t.id);
+    const preferidos=[...new Set([...flojos,...enCurso])];
+    let pool=[];
+    (preferidos.length?preferidos:TEMAS.map(t=>t.id)).forEach(id=>
+      QUESTIONS[id].forEach((q,qi)=>{if(!used.has(id+"|"+qi))pool.push({...q,tema:id,qi});}));
+    // primero las nunca vistas o con peor historial; el azar desempata
+    pool=shuffle(pool).sort((x,y)=>{
+      const sx=qstats()[x.tema+"|"+x.qi], sy=qstats()[y.tema+"|"+y.qi];
+      const px=sx?sx.ok/Math.max(1,sx.seen):-1, py=sy?sy.ok/Math.max(1,sy.seen):-1;
+      return px-py;
+    });
+    pool.slice(0,10-qs.length).forEach(q=>qs.push(q));
+  }
+  return {qs:shuffle(qs),errores,otras:qs.length-errores};
+}
+function startDailyTest(){
+  const plan=dailyTestPlan();
+  if(!plan.qs.length){toast("No hay preguntas disponibles para el Test del día.");return;}
+  T={title:"Test del día",label:"Test del día",tema:null,daily:true,
+     qs:plan.qs,answers:Array(plan.qs.length).fill(null),i:0,finished:false,
+     deadline:Date.now()+plan.qs.length*60*1000};
+  view={name:"tests",tema:null,tab:"lectura",page:1,allPages:true,fresh:true,scrollToPage:null};
+  render(); window.scrollTo(0,0); startTestTimer();
+}
+function startErrorReview(){
+  const pend=pendingErrors().slice(0,20);
+  if(!pend.length){toast("No tienes errores pendientes. 🎉");return;}
+  const qs=shuffle(pend.map(questionOf).filter(Boolean));
+  T={title:`Repaso de errores (${qs.length})`,label:"Repaso de errores",tema:null,
+     qs,answers:Array(qs.length).fill(null),i:0,finished:false,
+     deadline:Date.now()+qs.length*60*1000};
+  view={name:"tests",tema:null,tab:"lectura",page:1,allPages:true,fresh:true,scrollToPage:null};
+  render(); window.scrollTo(0,0); startTestTimer();
+}
+function studyDays(){
+  const days=new Set();
+  (S.activity||[]).forEach(a=>{if(a.date)days.add(a.date);});
+  (S.tests||[]).forEach(x=>{if(x.date)days.add(x.date);});
+  Object.values(qstats()).forEach(e=>{if(e.last)days.add(e.last);});
+  return days;
+}
+function weekStudy(){
+  const now=new Date(), monday=new Date(now);
+  monday.setDate(now.getDate()-((now.getDay()+6)%7));
+  const days=studyDays(), out=[];
+  for(let i=0;i<7;i++){
+    const d=new Date(monday); d.setDate(monday.getDate()+i);
+    const iso=isoOf(d);
+    out.push({iso,label:"LMXJVSD"[i],on:days.has(iso),isToday:iso===today()});
+  }
+  return out;
+}
+function studyStreak(){
+  const days=studyDays(); let n=0;
+  const d=new Date();
+  if(!days.has(isoOf(d)))d.setDate(d.getDate()-1);
+  while(days.has(isoOf(d))){n++;d.setDate(d.getDate()-1);}
+  return n;
+}
+function dominioHtml(limit){
+  const rows=dominioTemas().slice(0,limit||8);
+  if(!rows.length)return `<p class="sub" style="margin:0">Aún no hay dominio que medir: haz tu primer test y Coppoo empezará a registrar qué aciertas, qué fallas y qué temas flojean.</p>`;
+  return rows.map(({t,d})=>`<div class="dom-row">
+    <span><b>Tema ${t.n}.</b> ${esc(t.short)}<br><small style="color:var(--muted)">${d.vistas}/15 preguntas vistas${d.pendientes?` · ${d.pendientes} error${d.pendientes===1?"":"es"} pendiente${d.pendientes===1?"":"s"}`:""}</small></span>
+    <span class="bar"><i class="${d.pct<50?"weak":d.pct<75?"mid":""}" style="width:${d.pct}%"></i></span>
+    <b>${d.pct}%</b></div>`).join("");
+}
+
+/* ================= inicio (Hoy) ================= */
 function renderInicio(){
   const done=TEMAS.filter(t=>statusOf(t.id)==="estudiado").length;
   const last=S.lastTema?temaById(S.lastTema):null;
   const due=cardsDue();
   const pending=TEMAS.filter(t=>statusOf(t.id)!=="estudiado").slice(0,6);
   const lastTest=S.tests[0];
+  const pend=pendingErrors(), dueErr=dueErrors();
+  const plan=dailyTestPlan();
+  const daily=(S.dailyDone||{})[today()];
+  const week=weekStudy(), weekOn=week.filter(d=>d.on).length, streak=studyStreak();
+  const flojo=dominioTemas()[0], tipoFlojo=dominioTipos()[0];
+  const upcoming=planEvents().filter(e=>!e.done&&e.date>=today())
+    .sort((x,y)=>(x.date+(x.time||"")).localeCompare(y.date+(y.time||"")));
+  const sesionHoy=upcoming.find(e=>e.date===today());
+  const fechaTxt=new Date().toLocaleDateString("es-ES",{weekday:"long",day:"numeric",month:"long"});
+  const saludo=daily&&!dueErr.length&&!due.length?"Día cumplido. A mantenerlo."
+    :dueErr.length?`Hoy vuelven ${dueErr.length} pregunta${dueErr.length===1?"":"s"} que fallaste.`
+    :sesionHoy?"Hoy tienes sesión de estudio."
+    :"A estudiar, sin ruido.";
   $("#app").innerHTML=`
   <section class="banner">
     <div class="banner-row">
       <div>
-        <div class="kicker">Cuerpo General Auxiliar · AGE · C2</div>
-        <h1>A estudiar, sin ruido.</h1>
-        <p>Tu temario completo y literal, con esquemas, tests contrastados con el texto y tarjetas de repaso. Todo tu progreso se guarda automáticamente en este navegador.</p>
+        <div class="kicker">Hoy · ${esc(fechaTxt)} · Cuerpo General Auxiliar AGE C2</div>
+        <h1>${saludo}</h1>
+        <p>${daily?`Test del día hecho: ${daily.ok}/${daily.total} aciertos. ${dueErr.length?"Aún te quedan errores que tocan hoy.":"Lo que falles volverá mañana en tu Test del día."}`
+          :plan.errores?`Tu Test del día trae ${plan.errores} error${plan.errores===1?"":"es"} que vuelve${plan.errores===1?"":"n"} y ${plan.otras} pregunta${plan.otras===1?"":"s"} de tus temas flojos. Diez minutos y a otra cosa.`
+          :"Diez preguntas para detectar tu punto débil y empezar a registrar tu dominio por tema."}</p>
         <div style="margin-top:20px;display:flex;gap:10px;flex-wrap:wrap">
-          ${last?`<button class="btn light" onclick="openTema('${last.id}',${S.lastPage||1})">Continuar: Tema ${last.n} · ${esc(last.short)}</button>`
-                :`<button class="btn light" onclick="openTema('org-01',1)">Empezar por el Tema 1</button>`}
-          <button class="btn light" onclick="go('tests')">Hacer un test</button>
+          <button class="btn light" onclick="startDailyTest()">${daily?"Repetir el Test del día":"▶ Hacer el Test del día (10)"}</button>
           ${due.length?`<button class="btn light" onclick="startReview()">Repasar ${due.length} tarjeta${due.length>1?"s":""} de hoy</button>`:""}
+          ${last?`<button class="btn light" onclick="openTema('${last.id}',${S.lastPage||1})">Continuar: Tema ${last.n}</button>`
+                :`<button class="btn light" onclick="openTema('org-01',1)">Empezar por el Tema 1</button>`}
         </div>
       </div>
       <div class="banner-stats">
+        <div class="bstat"><b>${weekOn}/4</b><span>días esta semana</span></div>
+        <div class="bstat"><b>${pend.length}</b><span>errores pendientes</span></div>
         <div class="bstat"><b>${overallProgress()}%</b><span>del temario leído</span></div>
-        <div class="bstat"><b>${done}/${TEMAS.length}</b><span>temas estudiados</span></div>
-        <div class="bstat"><b>${due.length}</b><span>tarjetas para hoy</span></div>
       </div>
     </div>
   </section>
 
-  <div class="grid stats">
-    <div class="stat"><b>${fmt(totalPagesRead())} / ${fmt(TEMAS.reduce((a,t)=>a+t.pages,0))}</b><span>páginas leídas</span>
-      <div class="bar" style="margin-top:10px"><i style="width:${overallProgress()}%"></i></div></div>
-    <div class="stat"><b>${done}</b><span>temas marcados como estudiados</span></div>
-    <div class="stat"><b>${S.cards.length}</b><span>tarjetas creadas (${cardsMastered().length} dominadas)</span></div>
-    <div class="stat"><b>${S.highlights.length}</b><span>fragmentos subrayados</span></div>
-    <div class="stat"><b>${lastTest?Math.round(lastTest.ok/lastTest.total*100)+"%":"—"}</b><span>${lastTest?`último test: ${esc(lastTest.label)} (${lastTest.ok}/${lastTest.total})`:"aún sin tests realizados"}</span></div>
+  <h2 class="sec">Tu sesión de hoy</h2>
+  <div class="hoy-grid">
+    <div class="hoy-card ${daily?"done":""}">
+      <span class="k">🎯 Test del día</span>
+      <h3>${daily?`Hecho: ${daily.ok}/${daily.total}`:"10 preguntas, 10 minutos"}</h3>
+      <p>${daily?"Ya está. Si quieres, repítelo con otra mezcla de errores y temas flojos."
+        :plan.errores?`${plan.errores} de errores que vuelven + ${plan.otras} de tus temas flojos.`
+        :"Mezcla de bloques para detectar tu punto débil."}</p>
+      <button class="btn ${daily?"":"primary"}" onclick="startDailyTest()">${daily?"Repetirlo":"Empezar"}</button>
+    </div>
+    <div class="hoy-card ${pend.length&&!dueErr.length?"done":""}">
+      <span class="k">🔁 Banco de errores</span>
+      <h3>${pend.length?`${pend.length} pendiente${pend.length===1?"":"s"}`:"Sin errores 🎉"}</h3>
+      <p>${pend.length?`${dueErr.length} toca${dueErr.length===1?"":"n"} hoy. Salen del banco al acertarlas dos veces seguidas.`
+        :"Lo que falles en cualquier test se guardará aquí y volverá hasta que lo domines."}</p>
+      ${pend.length?`<button class="btn" onclick="startErrorReview()">Repasar errores</button>`:""}
+    </div>
+    <div class="hoy-card ${due.length?"":"done"}">
+      <span class="k">🃏 Tarjetas</span>
+      <h3>${due.length?`${due.length} para hoy`:"Nada vencido"}</h3>
+      <p>${due.length?"Repaso de dos minutos con tus fragmentos literales.":"Tus tarjetas están al día."}</p>
+      ${due.length?`<button class="btn" onclick="startReview()">Repasar tarjetas</button>`:""}
+    </div>
+    <div class="hoy-card">
+      <span class="k">📅 Plan</span>
+      <h3>${sesionHoy?esc(sesionHoy.title):upcoming.length?"Próxima sesión":"Sin plan"}</h3>
+      <p>${sesionHoy?`Hoy${sesionHoy.time?" a las "+sesionHoy.time:""}${sesionHoy.mins?" · "+sesionHoy.mins+" min":""}.`
+        :upcoming.length?`${fmtDate(upcoming[0].date)} · ${esc(upcoming[0].title)}`
+        :"Crea tu plan en el calendario y aquí verás qué toca cada día."}</p>
+      <button class="btn" onclick="go('calendario')">${upcoming.length?"Ver calendario":"Crear mi plan"}</button>
+    </div>
+  </div>
+
+  <div class="two" style="margin-top:26px">
+    <section class="panel">
+      <h2 class="serif" style="margin-top:0">📊 Tu dominio por tema</h2>
+      ${flojo?`<p class="sub">Punto débil ahora mismo: <b>Tema ${flojo.t.n} · ${esc(flojo.t.short)}</b> (${flojo.d.pct}% de aciertos)${tipoFlojo?` · lo que más te cuesta: <b>${CAT_LABELS[tipoFlojo.cat]||tipoFlojo.cat}</b> (${tipoFlojo.pct}%)`:""}.</p>`:""}
+      ${dominioHtml(6)}
+      <button class="btn small" style="margin-top:14px" onclick="go('tests')">Ver dominio completo en Tests</button>
+    </section>
+    <section class="panel">
+      <h2 class="serif" style="margin-top:0">🔥 Tu semana</h2>
+      <div class="weekdots">${week.map(d=>`<span class="${d.on?"on":""} ${d.isToday?"today":""}" title="${fmtDate(d.iso)}">${d.label}</span>`).join("")}</div>
+      <p class="sub" style="margin-top:12px">${weekOn>=4?"Meta semanal cumplida (4 días). 🎉":`Meta: estudiar 4 días esta semana. Llevas ${weekOn}.`}${streak>1?` Racha: ${streak} días seguidos.`:""}</p>
+      <p class="sub" style="margin:0">${done}/${TEMAS.length} temas estudiados · ${fmt(totalPagesRead())} páginas leídas${lastTest?` · último test: ${esc(lastTest.label)} (${lastTest.ok}/${lastTest.total})`:""}</p>
+    </section>
   </div>
 
   ${completedHtml(planEvents())}
@@ -514,20 +713,18 @@ function renderInicio(){
       <h2 class="sec">Actividad reciente</h2>
       <div class="panel">${S.activity.length
         ?`<ul class="activity">${S.activity.slice(0,10).map(a=>`<li>${esc(a.text)}<time>${fmtDate(a.date)}</time></li>`).join("")}</ul>`
-        :`<p class="sub" style="margin:0">Todavía no hay actividad. Abre un tema y empieza a leer: Coppoo irá registrando tu avance aquí.</p>`}
-      </div>
-      <h2 class="sec">📅 Próxima sesión de estudio</h2>
-      <div class="panel">${nextSessionHtml()}</div>
-      <h2 class="sec">☁️ Sincronización entre dispositivos</h2>
-      <div class="panel" id="syncPanel">${syncPanelHtml()}</div>
-      <h2 class="sec">Copia de seguridad</h2>
-      <div class="panel">
-        <p class="sub">Tu progreso, notas, subrayados, tarjetas e historial viven en este navegador. Exporta una copia en JSON y restáurala cuando quieras, también en otro dispositivo.</p>
-        <button class="btn small" onclick="exportData()">⬇ Exportar datos</button>
-        <label class="btn small" style="cursor:pointer">⬆ Importar datos<input type="file" accept=".json" class="hidden" onchange="importData(this)"></label>
+        :`<p class="sub" style="margin:0">Todavía no hay actividad. Haz el Test del día y Coppoo empezará a registrar tu avance aquí.</p>`}
       </div>
     </section>
-  </div>`;
+  </div>
+
+  <details class="panel" style="margin-top:26px">
+    <summary style="cursor:pointer;font-weight:800">☁️ Sincronización y copia de seguridad</summary>
+    <div id="syncPanel" style="margin-top:16px">${syncPanelHtml()}</div>
+    <p class="sub" style="margin-top:18px">Tu progreso, errores, notas, tarjetas e historial viven en este navegador y se sincronizan si has entrado con tu correo. También puedes exportar una copia en JSON.</p>
+    <button class="btn small" onclick="exportData()">⬇ Exportar datos</button>
+    <label class="btn small" style="cursor:pointer">⬆ Importar datos<input type="file" accept=".json" class="hidden" onchange="importData(this)"></label>
+  </details>`;
 }
 function temaCard(t){
   const st=statusOf(t.id), pct=temaProgress(t);
@@ -868,7 +1065,7 @@ function renderEsquemas(){
 function shuffle(a){a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
 function startTemaTest(id){
   const t=temaById(id);
-  const qs=shuffle(QUESTIONS[id]).slice(0,10).map(q=>({...q,tema:id}));
+  const qs=shuffle(QUESTIONS[id].map((q,qi)=>({...q,tema:id,qi}))).slice(0,10);
   T={title:`Test del Tema ${t.n} · ${t.short}`,label:`Tema ${t.n}`,tema:id,qs,answers:Array(qs.length).fill(null),i:0,finished:false,
      deadline:Date.now()+qs.length*60*1000};
   view={name:"tests",tema:null,tab:"lectura",page:1,allPages:true,fresh:true,scrollToPage:null};
@@ -880,6 +1077,30 @@ function renderTests(){
   const poolMax=customSel.size*15;
   $("#app").innerHTML=`<h1 class="serif" style="font-size:40px;margin:4px 0 8px">Tests</h1>
   <p class="sub" style="font-size:16.5px">Preguntas redactadas al estilo y nivel del examen oficial del INAP para este cuerpo: enunciado directo citando la norma y opciones que se discriminan por un detalle. Corrección oficial: error resta 1/3, blanco no penaliza. Al corregir, cada respuesta trae su cita literal del temario con la página.</p>
+
+  <div class="hoy-grid" style="margin-top:0">
+    <div class="hoy-card ${(S.dailyDone||{})[today()]?"done":""}">
+      <span class="k">🎯 Test del día</span>
+      <h3>${(S.dailyDone||{})[today()]?`Hecho hoy: ${(S.dailyDone||{})[today()].ok}/${(S.dailyDone||{})[today()].total}`:"10 preguntas, 10 minutos"}</h3>
+      <p>${dueErrors().length?`${dueErrors().length} errores que vuelven hoy, mezclados con tus temas flojos.`:"Errores que tocan hoy + preguntas de tus temas flojos."}</p>
+      <button class="btn primary" onclick="startDailyTest()">${(S.dailyDone||{})[today()]?"Repetir el Test del día":"Hacer el Test del día"}</button>
+    </div>
+    <div class="hoy-card">
+      <span class="k">🔁 Banco de errores</span>
+      <h3>${pendingErrors().length?`${pendingErrors().length} pendiente${pendingErrors().length===1?"":"s"}`:"Sin errores 🎉"}</h3>
+      <p>Ordenados por lo que más veces has fallado. Salen al acertarlos dos veces seguidas.</p>
+      ${pendingErrors().length?`<button class="btn" onclick="startErrorReview()">Repasar mis errores</button>`:""}
+    </div>
+  </div>
+
+  <div class="panel" style="margin-bottom:16px">
+    <h2 class="serif" style="margin-top:0">📊 Tu dominio por tema</h2>
+    <p class="sub">Aciertos sobre intentos registrados, de más flojo a más fuerte. No es lo leído: es lo que demuestras en los tests.</p>
+    ${dominioHtml(28)}
+    ${dominioTipos().length?`<h3 class="serif" style="margin:20px 0 6px">Por tipo de pregunta</h3>
+    ${dominioTipos().map(c=>`<div class="dom-row"><span><b>${CAT_LABELS[c.cat]||c.cat}</b><br><small style="color:var(--muted)">${c.seen} intentos</small></span>
+      <span class="bar"><i class="${c.pct<50?"weak":c.pct<75?"mid":""}" style="width:${c.pct}%"></i></span><b>${c.pct}%</b></div>`).join("")}`:""}
+  </div>
 
   <div class="panel" style="margin-bottom:16px">
     <h2 class="serif" style="margin-top:0">🏛 Simulacro oficial INAP</h2>
@@ -914,7 +1135,7 @@ function renderTests(){
       return `<div class="tcard" style="cursor:default">
         <span class="k">Tema ${t.n}${best!==null?` · mejor nota ${best}%`:""}</span>
         <h3>${esc(t.short)}</h3>
-        <p>10 preguntas estilo INAP · 10 minutos · banco de 15 · justificación con cita y página</p>
+        <p>10 preguntas estilo INAP · 10 minutos · banco de 15${temaDominio(t.id).pct!==null?` · <b>dominio ${temaDominio(t.id).pct}%</b>${temaDominio(t.id).pendientes?` · ${temaDominio(t.id).pendientes} errores pendientes`:""}`:""}</p>
         <button class="btn small primary" onclick="startTemaTest('${t.id}')">Hacer el test</button>
         <button class="btn small" onclick="openTema('${t.id}')">Leer el tema</button></div>`;}).join("")}</div>`).join("")}
 
@@ -943,7 +1164,7 @@ function startCustomTest(){
   if(!customSel.size){toast("Selecciona al menos un tema para el simulacro.");return;}
   const wanted=parseInt($("#customN").value);
   let pool=[];
-  customSel.forEach(id=>QUESTIONS[id].forEach(q=>pool.push({...q,tema:id})));
+  customSel.forEach(id=>QUESTIONS[id].forEach((q,qi)=>pool.push({...q,tema:id,qi})));
   pool=shuffle(pool);
   const qs=pool.slice(0,Math.min(wanted,pool.length));
   if(qs.length<wanted)toast(`Con esos temas el máximo es ${pool.length} preguntas: simulacro de ${qs.length}.`);
@@ -994,6 +1215,8 @@ function doFinishTest(){
   T.finished=true; stopTestTimer();
   const sc=testScore(T.qs,T.answers);
   S.tests.unshift({date:today(),label:T.label,tema:T.tema,total:T.qs.length,ok:sc.ok,err:sc.err,blank:sc.blank,direct:sc.direct});
+  recordQStats(T.qs,T.answers);
+  if(T.daily){S.dailyDone=S.dailyDone||{};S.dailyDone[today()]={ok:sc.ok,err:sc.err,blank:sc.blank,total:T.qs.length};}
   logActivity(`Test completado: ${T.label} — ${sc.ok} aciertos, ${sc.err} errores, ${sc.blank} en blanco (directa ${sc.direct}).`);
   save(); renderNav(); renderTests(); window.scrollTo(0,0);
 }
@@ -1018,7 +1241,10 @@ function renderTestResults(){
         :"Sin drama: cada fallo de abajo trae la frase literal y su página. Léela en el tema y repite el test."}</p>
     <div style="margin-top:18px;display:flex;gap:10px;flex-wrap:wrap">
       <button class="btn light" onclick="T=null;renderTests()">Volver a Tests</button>
-      <button class="btn light" onclick="go('inicio')">Ir a Inicio</button>
+      <button class="btn light" onclick="go('inicio')">Ir a Hoy</button>
+      ${pendingErrors().length?`<button class="btn light" onclick="startErrorReview()">🔁 Repasar mis ${pendingErrors().length} errores</button>`:""}</div>
+    ${sc.err+sc.blank?`<p style="margin:14px 0 0;opacity:.92">📌 ${sc.err+sc.blank} pregunta${sc.err+sc.blank===1?"":"s"} guardada${sc.err+sc.blank===1?"":"s"} en tu banco de errores: volverán en el Test del día hasta que las aciertes dos veces seguidas.</p>`:""}
+    <div style="display:none">
     </div>
   </div>
   <h2 class="sec">Revisión pregunta a pregunta</h2>
@@ -1639,6 +1865,12 @@ function mergeStates(local,remote){
   out.activity=[...(local.activity||[]),...(remote.activity||[])]
     .filter((x,i,arr)=>arr.findIndex(y=>y.date===x.date&&y.text===x.text)===i)
     .slice(0,40);
+  out.qstats={};
+  new Set([...Object.keys(remote.qstats||{}),...Object.keys(local.qstats||{})]).forEach(k=>{
+    const l=(local.qstats||{})[k], r=(remote.qstats||{})[k];
+    out.qstats[k]=!l?r:!r?l:((l.last||"")>(r.last||"")||((l.last||"")===(r.last||"")&&(l.seen||0)>=(r.seen||0))?l:r);
+  });
+  out.dailyDone=Object.assign({},remote.dailyDone||{},local.dailyDone||{});
   out.lastTema=local.lastTema||remote.lastTema;
   out.lastPage=local.lastPage||remote.lastPage;
   out.updatedAt=Math.max(local.updatedAt||0,remote.updatedAt||0);
@@ -1851,8 +2083,8 @@ document.addEventListener("scroll",hideSelToolbar,{passive:true});
 let testTimerInt=null;
 function startOfficialSim(){
   const poolOrg=[], poolAct=[];
-  TEMAS.filter(t=>t.b==="org").forEach(t=>QUESTIONS[t.id].forEach(q=>poolOrg.push({...q,tema:t.id})));
-  TEMAS.filter(t=>t.b==="act").forEach(t=>QUESTIONS[t.id].forEach(q=>poolAct.push({...q,tema:t.id})));
+  TEMAS.filter(t=>t.b==="org").forEach(t=>QUESTIONS[t.id].forEach((q,qi)=>poolOrg.push({...q,tema:t.id,qi})));
+  TEMAS.filter(t=>t.b==="act").forEach(t=>QUESTIONS[t.id].forEach((q,qi)=>poolAct.push({...q,tema:t.id,qi})));
   const qs=[...shuffle(poolOrg).slice(0,30),...shuffle(poolAct).slice(0,50)];
   T={title:"Simulacro oficial INAP (80 preguntas)",label:"Simulacro oficial INAP",tema:null,
      qs,answers:Array(qs.length).fill(null),i:0,finished:false,official:true,
