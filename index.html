@@ -1333,9 +1333,9 @@ function gameHud(){
   return `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px">
     <span class="chip">${G.def.icon} ${G.def.name}</span>
     <span class="chip olive">Ronda ${Math.min(G.i+1,G.rounds.length)} de ${G.rounds.length}</span>
-    <span class="chip">${"❤️".repeat(Math.max(G.lives,0))}${"🖤".repeat(Math.max(G.def.lives-G.lives,0))}</span>
-    <span class="chip">🔥 Racha ${G.streak}</span>
-    <span class="chip">⭐ ${G.score} puntos</span>
+    <span class="chip" id="gameLives">${"❤️".repeat(Math.max(G.lives,0))}${"🖤".repeat(Math.max(G.def.lives-G.lives,0))}</span>
+    <span class="chip" id="gameStreak">🔥 Racha ${G.streak}</span>
+    <span class="chip" id="gameScore">⭐ ${G.score} puntos</span>
     <span style="margin-left:auto;display:flex;gap:8px;align-items:center">
       <b id="gameTimer" style="font-size:18px">⏱ ${G.left}s</b>
       <button class="btn small" onclick="quitGame()">✕ Salir</button></span></div>
@@ -1371,7 +1371,7 @@ function renderGame(){
       </div>`;
   }
   $("#app").innerHTML=`<div class="qcard">${gameHud()}
-    <p class="sub" style="margin:0 0 10px">${t?`Tema ${t.n} · ${esc(t.short)}`:""}</p>
+    ${G.kind==="clasifica"?"":`<p class="sub" style="margin:0 0 10px">${t?`Tema ${t.n} · ${esc(t.short)}`:""}</p>`}
     ${body}<div id="gameFeedback"></div></div>`;
   window.scrollTo(0,0);
   G.timer=setInterval(()=>{
@@ -1396,6 +1396,10 @@ function answerGame(pick){
   }else{G.streak=0; G.lives--;}
   recordQStats([q],[pick===null?null:(ok?q.correct:(q.correct+1)%4)]);
   save();
+  const setTxt=(id,txt)=>{const el=document.getElementById(id);if(el)el.textContent=txt;};
+  setTxt("gameLives","❤️".repeat(Math.max(G.lives,0))+"🖤".repeat(Math.max(G.def.lives-G.lives,0)));
+  setTxt("gameStreak","🔥 Racha "+G.streak);
+  setTxt("gameScore","⭐ "+G.score+" puntos");
   const t=temaById(q.tema);
   const correctText=G.kind==="clasifica"
     ?`Tema ${t.n} · ${esc(t.short)}`:`«${esc(q.options[q.correct])}»`;
