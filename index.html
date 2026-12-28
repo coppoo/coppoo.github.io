@@ -1695,6 +1695,66 @@ function renderTestResults(){
 }
 
 /* ================= tarjetas ================= */
+
+/* ================= Tarjetas automáticas ================= */
+let autoCardTema=null, autoCardApartado=-1; // -1 = tema entero
+function autoCardQuestions(){
+  const t=temaById(autoCardTema)||TEMAS[0];
+  if(autoCardApartado>=0){
+    const ap=apartadosOf(t)[autoCardApartado];
+    return ap?ap.qs:[];
+  }
+  return (QUESTIONS[t.id]||[]).map((q,qi)=>({...q,tema:t.id,qi}));
+}
+function autoCardsPanelHtml(){
+  if(!autoCardTema)autoCardTema=(S.lastTema&&temaById(S.lastTema))?S.lastTema:TEMAS[0].id;
+  const t=temaById(autoCardTema), aps=apartadosOf(t);
+  const qs=autoCardQuestions();
+  const existing=new Set(S.cards.filter(c=>c.autoKey).map(c=>c.autoKey));
+  const nuevas=qs.filter(q=>!existing.has(q.tema+"|"+q.qi)).length;
+  return `<div class="panel" style="margin:16px 0">
+    <h2 class="serif" style="margin-top:0">✨ Generar tarjetas automáticamente</h2>
+    <p class="sub">Elige un tema entero o un apartado concreto y Coppoo crea las tarjetas desde tu banco de preguntas: anverso con el enunciado y reverso con la respuesta correcta y su cita literal del temario. Las que ya existan no se duplican.</p>
+    <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end">
+      <label style="font-weight:800;font-size:13.5px">Tema<br>
+        <select id="autoCardTema" style="margin-top:6px;max-width:100%" onchange="autoCardTema=this.value;autoCardApartado=-1;renderTarjetas()">
+          ${TEMAS.map(x=>`<option value="${x.id}" ${x.id===t.id?"selected":""}>Tema ${x.n} · ${esc(x.short)}</option>`).join("")}
+        </select></label>
+      <label style="font-weight:800;font-size:13.5px">Apartado<br>
+        <select id="autoCardApartado" style="margin-top:6px;max-width:100%" onchange="autoCardApartado=parseInt(this.value);renderTarjetas()">
+          <option value="-1" ${autoCardApartado===-1?"selected":""}>Tema entero (${(QUESTIONS[t.id]||[]).length} preguntas)</option>
+          ${aps.map((ap,ai)=>`<option value="${ai}" ${autoCardApartado===ai?"selected":""}>${esc(ap.txt)} (${ap.qs.length})</option>`).join("")}
+        </select></label>
+      <button class="btn primary" ${nuevas?"":"disabled"} onclick="generateAutoCards()">
+        ${nuevas?`Generar ${nuevas} tarjeta${nuevas===1?"":"s"}`:"Ya están generadas"}</button>
+    </div>
+    ${qs.length&&nuevas<qs.length?`<p class="sub" style="margin:12px 0 0;font-size:13px">${qs.length-nuevas} de ${qs.length} ya existen como tarjetas y se omiten.</p>`:""}
+    ${!qs.length?`<p class="sub" style="margin:12px 0 0;font-size:13px">Este apartado no tiene preguntas en el banco, así que no hay tarjetas que generar.</p>`:""}
+  </div>`;
+}
+function generateAutoCards(){
+  const qs=autoCardQuestions();
+  const existing=new Set(S.cards.filter(c=>c.autoKey).map(c=>c.autoKey));
+  let created=0;
+  qs.forEach(q=>{
+    const key=q.tema+"|"+q.qi;
+    if(existing.has(key))return;
+    S.cards.push({id:uid(),q:q.stem,
+      a:q.options[q.correct]+" — «"+q.just+"» (pág. "+q.page+" del PDF)",
+      tema:q.tema,page:q.page,para:null,autoKey:key,
+      created:today(),next:today(),interval:0,reviews:0,lastGrade:null});
+    created++;
+  });
+  if(created){
+    const t=temaById(autoCardTema);
+    logActivity(`${created} tarjetas automáticas generadas del Tema ${t.n}.`);
+    save(); renderNav();
+  }
+  renderTarjetas();
+  toast(created?`🃏 ${created} tarjeta${created===1?"":"s"} generada${created===1?"":"s"}. Ya entran en tu repaso de hoy.`
+               :"Esas tarjetas ya existían: no se ha duplicado ninguna.");
+}
+
 function renderTarjetas(){
   syncRoute();
   if(review)return renderReview();
@@ -1707,6 +1767,7 @@ function renderTarjetas(){
     <div class="stat"><b>${mastered.length}</b><span>dominadas</span></div>
     <div class="stat"><b>${S.cards.length}</b><span>tarjetas en total</span></div>
   </div>
+  ${autoCardsPanelHtml()}
   ${due.length?`<button class="btn primary" onclick="startReview()">▶ Repasar las ${due.length} de hoy</button>`
     :S.cards.length?`<div class="panel">✅ Nada pendiente para hoy. La próxima tarjeta toca el <b>${fmtDate(S.cards.map(c=>c.next).sort()[0])}</b>.</div>`
     :`<div class="panel"><h3 class="serif" style="margin-top:0">Aún no tienes tarjetas</h3>
